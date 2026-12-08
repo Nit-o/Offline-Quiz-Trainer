@@ -2366,7 +2366,7 @@ class Timer {
    localStorage，旧数据原样保留，绝不因迁移失败丢数据。 */
 class PersistKV {
     static mode = "local";      /* "local" | "sqlite" */
-    static #db = null;
+    static #db = null;          /* SQLConnection 实例 */
     static #cache = null;       /* sqlite 模式：全表内存缓存 Map<string,string> */
     static #queue = Promise.resolve(); /* 写穿队列：串行化落盘，防两次快速写乱序旧值覆盖新值 */
     static lastMigration = 0;   /* 本次启动迁移的旧数据条数（0=无迁移），供 UI 提示 */
@@ -2389,10 +2389,10 @@ class PersistKV {
                 console.warn("[PersistKV] @capgo/capacitor-fast-sql 不可用，回退 localStorage");
                 return;
             }
-            await fast.connect({ database: "quiztrainer" });
-            this.#db = "quiztrainer";
-            await fast.execute({ database: this.#db, statement: "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY NOT NULL, v TEXT NOT NULL)" });
-            const res = await fast.execute({ database: this.#db, statement: "SELECT k, v FROM kv" });
+            /* FastSQL.connect() 返回 SQLConnection 实例，后续操作在该实例上调用 */
+            this.#db = await fast.connect({ database: "quiztrainer" });
+            await this.#db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY NOT NULL, v TEXT NOT NULL)");
+            const res = await this.#db.execute("SELECT k, v FROM kv");
             this.#cache = new Map((res?.rows || []).map(r => [String(r.k), String(r.v)]));
             await this.#migrateLegacy();
             this.mode = "sqlite";
@@ -2416,13 +2416,13 @@ class PersistKV {
             }
         } catch { /* localStorage 不可读：跳过迁移 */ }
         if (legacy.length) {
-            const fast = this.#fast();
-            await fast.beginTransaction({ database: this.#db });
+            /* SQLConnection 实例方法：beginTransaction/commitTransaction/rollbackTransaction */
+            await this.#db.beginTransaction();
             try {
                 for (const [k, v] of legacy) await this.#put(k, v ?? "");
-                await fast.commitTransaction({ database: this.#db });
+                await this.#db.commitTransaction();
             } catch (e) {
-                await fast.rollbackTransaction({ database: this.#db }).catch(() => { /* 回滚失败交由降级 */ });
+                await this.#db.rollbackTransaction().catch(() => { /* 回滚失败交由降级 */ });
                 throw e;
             }
             for (const [k] of legacy) { try { localStorage.removeItem(k); } catch { /* ignore */ } }
@@ -2432,7 +2432,7 @@ class PersistKV {
     }
 
     static async #put(k, v) {
-        await this.#fast().execute({ database: this.#db, statement: "INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", params: [k, v] });
+        await this.#db.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", [k, v]);
         if (this.#cache) this.#cache.set(k, v);
     }
 
@@ -2444,7 +2444,7 @@ class PersistKV {
         return this.#queue;
     }
     static #enqueueRemove(k) {
-        this.#queue = this.#queue.then(() => this.#fast().execute({ database: this.#db, statement: "DELETE FROM kv WHERE k = ?", params: [k] })).catch(e => this.#reportError(k, e));
+        this.#queue = this.#queue.then(() => this.#db.execute("DELETE FROM kv WHERE k = ?", [k])).catch(e => this.#reportError(k, e));
         return this.#queue;
     }
 
