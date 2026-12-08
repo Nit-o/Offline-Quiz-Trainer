@@ -2231,7 +2231,12 @@ class PersistKV {
         try {
             await CapacitorBridge.ready;
             const fast = this.#fast();
-            if (!CapacitorBridge.isNative() || !fast) return; /* Web / 桥未加载：保持 localStorage */
+            if (!CapacitorBridge.isNative()) return; /* Web / file:// 直开：保持 localStorage */
+            if (!fast) { /* 原生环境但 FastSQL 插件不可用：标记降级 */
+                this.degraded = true;
+                console.warn("[PersistKV] @capgo/capacitor-fast-sql 不可用，回退 localStorage");
+                return;
+            }
             await fast.connect({ database: "quiztrainer" });
             this.#db = "quiztrainer";
             await fast.execute({ database: this.#db, statement: "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY NOT NULL, v TEXT NOT NULL)" });
