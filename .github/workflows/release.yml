@@ -2,6 +2,7 @@ name: 发布 Release APK
 
 # 正式版：推送 v 开头标签（如 v1.0.0）→ 构建并发布 GitHub Release。
 # 与 Beta 共用 .github/actions/android-release，避免两条流水线行为漂移。
+# 注：所有版本均使用 debug 签名（无正式密钥），仅用于测试/内部分发。
 on:
   push:
     tags: [ "v*" ]
@@ -25,29 +26,14 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # 首次构建需下载 Gradle 发行包 + 依赖，给足余量但避免无限挂起
+    timeout-minutes: 90
     steps:
       - name: 拉取代码
         uses: actions/checkout@v7
         with:
           # 标签推送时 github.ref 即标签；手动触发时检出指定标签，而非默认分支
           ref: ${{ inputs.tag || github.ref }}
-
-      - name: 安装 pnpm
-        uses: pnpm/action-setup@v5
-        with:
-          version: 12.21.0
-
-      - name: 安装 Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: 'pnpm'
-
-      - name: 安装 Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: 'temurin'
-          java-version: '21'
 
       # 提前归一化并校验标签（v1.2.3 → 1.2.3）：避免跑完 cap add android 才在 sync-version 处失败，
       # 同时保证 package.json / versionName / 产物文件名三处用同一个值
@@ -70,10 +56,7 @@ jobs:
         uses: ./.github/actions/android-release
         with:
           version: ${{ env.VERSION }}
-          keystore-b64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
-          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # 不传密钥 → 走 assembleDebug，debug 签名（无正式密钥）
 
       - name: 重命名发布包
         run: |
