@@ -635,6 +635,78 @@
             scrollbar-width: thin;
             scrollbar-color: var(--primary) transparent;
         }
+        /* 搜索框优化 */
+        .bank-cache-search {
+            display: flex;
+            gap: var(--sp-2);
+            margin-bottom: var(--sp-3);
+        }
+        .bank-cache-search-input {
+            flex: 1;
+            padding: var(--sp-2) var(--sp-3);
+            border: var(--bw-1) solid var(--divider);
+            border-radius: var(--radius);
+            background: var(--surface);
+            color: var(--text);
+            font-size: var(--text-sm);
+            min-height: 44px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .bank-cache-search-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent);
+        }
+        .bank-cache-search-input::placeholder {
+            color: var(--text-muted);
+        }
+        .bank-cache-search-clear {
+            flex-shrink: 0;
+            width: 44px;
+            height: 44px;
+            border: none;
+            border-radius: var(--radius);
+            background: var(--surface-alt);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s, color 0.2s;
+        }
+        .bank-cache-search-clear:hover {
+            background: var(--divider);
+            color: var(--text);
+        }
+        .bank-cache-search-clear:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+        /* 最近使用标签 */
+        .bank-cache-recent-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--primary) 15%, transparent);
+            color: var(--primary);
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            margin-left: var(--sp-2);
+            vertical-align: middle;
+        }
+        /* 长按选择模式样式 */
+        .bank-cache-item.long-press-mode {
+            animation: pulse-select 0.3s ease-out;
+        }
+        @keyframes pulse-select {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
         .bank-cache-item {
             display: flex;
             align-items: center;
@@ -643,10 +715,34 @@
             padding: var(--sp-3) var(--sp-2);
             margin-inline: calc(var(--sp-2) * -1);
             border-bottom: var(--bw-1) solid var(--divider);
+            transition: background 0.15s, transform 0.15s;
+            cursor: default;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
             &:last-child { border-bottom: none; }
-            &.is-selected { background: var(--surface-alt); border-radius: var(--radius); }
+            &.is-selected {
+                background: var(--surface-alt);
+                border-radius: var(--radius);
+            }
+            /* 触摸设备优化：增大点击区域视觉反馈 */
+            @media (pointer: coarse) {
+                padding: var(--sp-4) var(--sp-3);
+                &:active {
+                    background: var(--surface-alt);
+                    transform: scale(0.98);
+                }
+            }
         }
-        .bank-cache-meta { min-width: 0; }
+        .bank-cache-meta { 
+            min-width: 0;
+            flex: 1;
+        }
+        .bank-cache-name-wrap {
+            display: flex;
+            align-items: center;
+            gap: var(--sp-2);
+            min-width: 0;
+        }
         .bank-cache-name {
             display: block;
             font-size: var(--text-sm);
@@ -655,9 +751,27 @@
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            flex: 1;
+            min-width: 0;
         }
-        .bank-cache-sub { display: block; font-size: var(--text-xs); color: var(--text-muted); margin-top: 2px; }
-        .bank-cache-actions { display: flex; gap: var(--sp-2); flex-shrink: 0; }
+        .bank-cache-sub { 
+            display: block; 
+            font-size: var(--text-xs); 
+            color: var(--text-muted); 
+            margin-top: 3px;
+            line-height: 1.4;
+        }
+        .bank-cache-actions { 
+            display: flex; 
+            gap: var(--sp-2); 
+            flex-shrink: 0;
+            /* 触摸优化：按钮最小尺寸 */
+            & button {
+                min-width: 44px;
+                min-height: 44px;
+                padding: var(--sp-2) var(--sp-3);
+            }
+        }
         /* 复选框 + 行文字区域包在同一个 <label> 里：点击命中区远大于 18px 方框 */
         .bank-cache-main {
             display: flex;
@@ -666,14 +780,21 @@
             flex: 1;
             min-width: 0;
             cursor: pointer;
+            padding: var(--sp-2) 0;
+            margin: calc(var(--sp-2) * -1) 0;
         }
         .bank-cache-check {
-            width: 18px;
-            height: 18px;
+            width: 20px;
+            height: 20px;
             margin: 0;
             accent-color: var(--primary);
             flex-shrink: 0;
             cursor: pointer;
+            /* 触摸优化：增大复选框可点击区域 */
+            @media (pointer: coarse) {
+                width: 24px;
+                height: 24px;
+            }
         }
         /* 批量操作条：勾选任一条目后才出现（渐进披露，平时不占位） */
         .bank-cache-bar {
@@ -1419,6 +1540,31 @@
             .theme-selector .theme-option { flex: 1 1 auto; padding: var(--sp-2) var(--sp-3); }
             .nav-fab { width: 48px; height: 48px; font-size: 1.2rem; bottom: max(64px, calc(var(--safe-bottom) + 64px)); }
             .question-nav-btn { width: 40px; height: 40px; font-size: var(--text-sm); }
+            /* 缓存列表移动端优化 */
+            .bank-cache-search-input { 
+                font-size: var(--text-base); /* 防止 iOS 缩放 */
+                min-height: 48px;
+            }
+            .bank-cache-item { 
+                padding: var(--sp-4) var(--sp-3);
+            }
+            .bank-cache-check {
+                width: 24px;
+                height: 24px;
+            }
+            .bank-cache-actions button {
+                min-width: 48px;
+                min-height: 44px;
+                padding: var(--sp-2) var(--sp-3);
+            }
+            .bank-cache-bar {
+                flex-wrap: wrap;
+                gap: var(--sp-2);
+            }
+            .bank-cache-bar .btn {
+                flex: 1;
+                min-width: auto;
+            }
         }
 
         @media (max-width: 400px) {
@@ -1499,13 +1645,19 @@
                         <div id="fileStatus" class="file-status" role="status" aria-live="polite" aria-busy="false"></div>
                         <div class="bank-cache" aria-label="缓存的题库">
                             <h4 class="bank-cache-title">缓存题库 · 免重新选文件 <span class="bank-cache-count" id="bankCacheCount"></span></h4>
+                            <div class="bank-cache-search" id="bankCacheSearchBox" hidden>
+                                <input type="text" class="bank-cache-search-input" id="bankCacheSearchInput" placeholder="搜索题库名称…" aria-label="搜索题库名称" autocomplete="off" spellcheck="false">
+                                <button type="button" class="bank-cache-search-clear" id="bankCacheSearchClear" aria-label="清空搜索" title="清空搜索">
+                                    <svg class="icon-sm"><use href="#icon-close"/></svg>
+                                </button>
+                            </div>
                             <div class="bank-cache-bar" id="bankCacheBar" hidden>
                                 <span class="bank-cache-bar-count" id="bankCacheSelCount" role="status"></span>
                                 <button type="button" id="bankCacheSelAll" class="btn btn-outline btn-sm" aria-pressed="false">全选</button>
                                 <button type="button" id="bankCacheSelLoad" class="btn btn-sm">加载所选</button>
                                 <button type="button" id="bankCacheSelDel" class="btn btn-outline btn-sm">删除所选</button>
                             </div>
-                            <div id="bankCacheList"></div>
+                            <div id="bankCacheList" role="listbox" aria-multiselectable="true"></div>
                         </div>
                     </div>
                 </div>
@@ -2378,6 +2530,8 @@ class StorageAdapter {
    由调用方提示降级。 */
 class BankCache {
     static #INDEX = "quiz_bank_index";
+    static #RECENT_INDEX = "quiz_bank_recent";
+    static #RECENT_MAX = 5; // 最近使用记录数
     /* 份数不设上限（列表可无限增长，由用户手动删除）。localStorage 约 5MB，
        空间写不下时按「最旧的先走」腾空间，腾无可腾才失败；
        SQLite 模式下写入不会抛错，淘汰逻辑天然不触发。 */
@@ -2386,6 +2540,18 @@ class BankCache {
     static list() { try { const raw = PersistKV.get(this.#INDEX); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; } catch { return []; } }
     static get(id) { try { const raw = PersistKV.get(this.#key(id)); return raw ? JSON.parse(raw) : null; } catch { return null; } }
     static #drop(id) { PersistKV.remove(this.#key(id)); }
+    /* 记录最近使用：保存时更新最近使用列表 */
+    static #recordRecent(id) {
+        try {
+            const raw = PersistKV.get(this.#RECENT_INDEX);
+            const recent = raw ? JSON.parse(raw) : [];
+            const filtered = recent.filter(x => x !== id);
+            filtered.unshift(id);
+            PersistKV.set(this.#RECENT_INDEX, JSON.stringify(filtered.slice(0, this.#RECENT_MAX)));
+        } catch { /* ignore */ }
+    }
+    /* 获取最近使用的题库 ID 列表 */
+    static getRecentIds() { try { const raw = PersistKV.get(this.#RECENT_INDEX); return raw ? JSON.parse(raw) : []; } catch { return []; } }
     /* 保存一份缓存，返回 { ok, evicted }：evicted 是本次自动移除的缓存名（供调用方如实提示）。
        淘汰只发生在配额不足时：先写失败再淘汰最旧的，新题库不会被旧缓存挤占份数。 */
     static save(bank) {
@@ -2412,6 +2578,7 @@ class BankCache {
         const meta = { id: bank.id, name: bank.name, importedAt: bank.importedAt, count: bank.count };
         try {
             PersistKV.set(this.#INDEX, JSON.stringify([meta, ...list]));
+            this.#recordRecent(bank.id); // 记录最近使用
             return { ok: true, evicted };
         } catch {
             /* 索引写入失败：回滚本体，并把已淘汰条目同步剔出索引，避免留下指向空数据的僵尸条目 */
@@ -3871,6 +4038,32 @@ class QuizController {
             check.closest(".bank-cache-item")?.classList.toggle("is-selected", check.checked);
             this.#updateBankCacheBar();
         });
+        // 缓存项长按选择模式（移动端优化）
+        let longPressTimer = null;
+        const LONG_PRESS_MS = 500;
+        const handleLongPress = (item, check) => {
+            if (!check) return;
+            check.checked = !check.checked;
+            check.dispatchEvent(new Event("change", { bubbles: true }));
+            item.classList.add("long-press-mode");
+            setTimeout(() => item.classList.remove("long-press-mode"), 300);
+        };
+        this.#els.bankCacheList?.addEventListener("touchstart", e => {
+            const item = e.target.closest(".bank-cache-item");
+            const check = item?.querySelector("[data-bank-check]");
+            if (!item || !check || e.target.closest("[data-bank-load], [data-bank-del]")) return;
+            longPressTimer = setTimeout(() => handleLongPress(item, check), LONG_PRESS_MS);
+        }, { passive: true });
+        this.#els.bankCacheList?.addEventListener("touchend", () => clearTimeout(longPressTimer));
+        this.#els.bankCacheList?.addEventListener("touchmove", () => clearTimeout(longPressTimer));
+        this.#els.bankCacheList?.addEventListener("contextmenu", e => {
+            const item = e.target.closest(".bank-cache-item");
+            const check = item?.querySelector("[data-bank-check]");
+            if (item && check && !e.target.closest("[data-bank-load], [data-bank-del]")) {
+                e.preventDefault();
+                handleLongPress(item, check);
+            }
+        });
         this.#els.bankCacheSelAll?.addEventListener("click", () => {
             const banks = BankCache.list();
             if (banks.length && banks.every(b => this.#bankSel.has(b.id))) this.#bankSel.clear();
@@ -3880,6 +4073,15 @@ class QuizController {
         });
         this.#els.bankCacheSelLoad?.addEventListener("click", () => this.#loadSelectedBanks());
         this.#els.bankCacheSelDel?.addEventListener("click", () => this.#removeSelectedBanks());
+        // 搜索功能
+        this.#els.bankCacheSearchInput?.addEventListener("input", () => this.#filterBankCache());
+        this.#els.bankCacheSearchClear?.addEventListener("click", () => {
+            if (this.#els.bankCacheSearchInput) {
+                this.#els.bankCacheSearchInput.value = "";
+                this.#filterBankCache();
+                this.#els.bankCacheSearchInput.focus();
+            }
+        });
         // 菜单打开时刷新复习数据摘要与数据统计（<details> toggle 事件）
         this.#els.menuPanel?.addEventListener("toggle", () => { this.#refreshMenuData(); });
         /* 主题抽屉：入口在菜单；×/ESC/点击遮罩关闭 */
@@ -4252,47 +4454,106 @@ class QuizController {
         const listEl = this.#els.bankCacheList; if (!listEl) return;
         const banks = BankCache.list();
         const counter = this.#els.bankCacheCount;
+        const searchBox = this.#els.bankCacheSearchBox;
         if (counter) {
             counter.textContent = `${banks.length} 份`;
             counter.title = "份数不限，仅受本地存储空间限制；空间不足时自动移除最旧的缓存";
         }
+        // 搜索框：有缓存时显示
+        if (searchBox) searchBox.hidden = banks.length === 0;
         /* 剔除已不存在的选择（条目被删除 / 自动淘汰后保持状态一致） */
         const valid = new Set(banks.map(b => b.id));
         for (const id of [...this.#bankSel]) if (!valid.has(id)) this.#bankSel.delete(id);
         this.#updateBankCacheBar();
+        this.#renderBankCacheItems(banks);
+    }
+
+    /* 渲染缓存列表项（支持搜索过滤和排序） */
+    #renderBankCacheItems(banks) {
+        const listEl = this.#els.bankCacheList; if (!listEl) return;
+        const recentIds = BankCache.getRecentIds();
+        const searchTerm = (this.#els.bankCacheSearchInput?.value || "").trim().toLowerCase();
+        
+        // 排序：最近使用的在前，然后按导入时间倒序
+        const sortedBanks = [...banks].sort((a, b) => {
+            const aIdx = recentIds.indexOf(a.id);
+            const bIdx = recentIds.indexOf(b.id);
+            if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx; // 都在最近列表中，按顺序
+            if (aIdx !== -1) return -1; // a 在最近列表中
+            if (bIdx !== -1) return 1;  // b 在最近列表中
+            return b.importedAt - a.importedAt; // 都不在，按导入时间倒序
+        });
+        
+        // 过滤
+        const filtered = sortedBanks.filter(b => {
+            if (!searchTerm) return true;
+            return b.name.toLowerCase().includes(searchTerm);
+        });
+        
         listEl.replaceChildren();
-        if (!banks.length) {
+        if (!filtered.length) {
             const empty = document.createElement("p");
             empty.className = "bank-cache-empty";
-            empty.textContent = "暂无缓存：导入 .md 题库后自动缓存，下次可直接加载";
+            empty.textContent = searchTerm ? "未找到匹配的题库" : "暂无缓存：导入 .md 题库后自动缓存，下次可直接加载";
             listEl.appendChild(empty);
             return;
         }
-        banks.forEach(b => {
+        
+        filtered.forEach(b => {
             const item = document.createElement("div"); item.className = "bank-cache-item";
             if (this.#bankSel.has(b.id)) item.classList.add("is-selected");
+            
             const main = document.createElement("label"); main.className = "bank-cache-main";
             const check = document.createElement("input");
             check.type = "checkbox"; check.className = "bank-cache-check";
             check.dataset.bankCheck = b.id;
             check.checked = this.#bankSel.has(b.id);
             check.setAttribute("aria-label", `选择「${b.name}」`);
+            
             const meta = document.createElement("div"); meta.className = "bank-cache-meta";
+            const nameWrap = document.createElement("div"); nameWrap.className = "bank-cache-name-wrap";
+            
             const name = document.createElement("span"); name.className = "bank-cache-name";
             name.textContent = b.name; name.title = b.name;
+            nameWrap.appendChild(name);
+            
+            // 最近使用标签
+            const recentIdx = recentIds.indexOf(b.id);
+            if (recentIdx !== -1 && recentIdx < 3) {
+                const badge = document.createElement("span");
+                badge.className = "bank-cache-recent-badge";
+                badge.innerHTML = `<svg class="icon-sm" style="width:10px;height:10px;"><use href="#icon-clock"/></svg> 最近`;
+                badge.title = `最近使用第 ${recentIdx + 1} 位`;
+                nameWrap.appendChild(badge);
+            }
+            
+            meta.appendChild(nameWrap);
+            
             const sub = document.createElement("span"); sub.className = "bank-cache-sub";
-            sub.textContent = `${b.count} 题 · ${new Date(b.importedAt).toLocaleString()}`;
-            meta.append(name, sub);
+            sub.textContent = `${b.count} 题 · ${new Date(b.importedAt).toLocaleDateString()}`;
+            sub.title = `导入时间：${new Date(b.importedAt).toLocaleString()}`;
+            meta.appendChild(sub);
+            
             main.append(check, meta);
+            
             const actions = document.createElement("div"); actions.className = "bank-cache-actions";
             const load = document.createElement("button");
             load.type = "button"; load.className = "btn btn-sm"; load.dataset.bankLoad = b.id; load.textContent = "加载";
+            load.setAttribute("aria-label", `加载「${b.name}」`);
             const del = document.createElement("button");
             del.type = "button"; del.className = "btn btn-outline btn-sm"; del.dataset.bankDel = b.id; del.textContent = "删除";
+            del.setAttribute("aria-label", `删除「${b.name}」`);
             actions.append(load, del);
+            
             item.append(main, actions);
             listEl.appendChild(item);
         });
+    }
+
+    /* 过滤缓存列表（搜索） */
+    #filterBankCache() {
+        const banks = BankCache.list();
+        this.#renderBankCacheItems(banks);
     }
 
     /* 批量操作条：仅在勾选 ≥1 项时显示；「全选」在全部勾选时变为「全不选」 */
@@ -4366,6 +4627,14 @@ class QuizController {
         }
         this.#timer.stop(); this.#timer.reset();
         this.#applyQuestions(bank.questions, `已从缓存加载 ${bank.questions.length} 题（${bank.name}）${subjectiveNote(bank.questions)}`);
+        // 记录最近使用（已在 BankCache.save 中记录，此处用于加载已存在的缓存）
+        try {
+            const raw = PersistKV.get("quiz_bank_recent");
+            const recent = raw ? JSON.parse(raw) : [];
+            const filtered = recent.filter(x => x !== id);
+            filtered.unshift(id);
+            PersistKV.set("quiz_bank_recent", JSON.stringify(filtered.slice(0, 5)));
+        } catch { /* ignore */ }
     }
 
     #removeCachedBank(id) {
