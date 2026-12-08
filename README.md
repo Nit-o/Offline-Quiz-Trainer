@@ -12,7 +12,7 @@ An HTML renderer that reads Markdown files and converts them into a quiz.
 
 ### 使用说明
 
-- 通过 [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) **v6.0.0**（FSRS-7）支持了 FSRS：
+- 通过 [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) **v6.0.1**（FSRS-7）支持了 FSRS：
   `FsrsEngine` 按该版本上游源码移植（`DefaultScheduler` 语义：双轨迹记忆状态 + 分钟级学习步），
   版本号唯一来源是 `index.html` 的 `FSRS_TS_VERSION` 常量；对拍见 `pnpm run test:fsrs:compare`
 - 通过 [KaTeX](https://github.com/KaTeX/KaTeX) **v0.19.1** 支持 LaTeX 公式：题目、选项与解析中的 `$...$` 行内公式、`$$...$$` 独立公式
@@ -182,7 +182,7 @@ README 里显示的版本号不是手写的装饰，而是由测试守住的单�
 
 | 依赖 | 当前版本 | 唯一来源（改版本只改这里） | 一致性由谁校验 |
 |---|---|---|---|
-| [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | **v6.0.0** | `index.html` 的 `FSRS_TS_VERSION` 常量 | `fsrs_logic_test.cjs` 第 10 节（比对 README）；`fsrs_compare.cjs` 第 8 节（比对官方包版本） |
+| [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | **v6.0.1** | `index.html` 的 `FSRS_TS_VERSION` 常量 | `fsrs_logic_test.cjs` 第 10 节（比对 README）；`fsrs_compare.cjs` 第 8 节（比对官方包版本） |
 | [KaTeX](https://github.com/KaTeX/KaTeX) | **v0.19.1** | `vendor/katex/VERSION` | `fsrs_logic_test.cjs` 第 10 节（比对 README）；`sync-web.cjs` 注入 `__KATEX_VERSION__` 时校验格式 |
 | [Capacitor](https://capacitorjs.com/) | **8.6.2** | `package.json`（`capacitor.config.json` 不写版本） | `sync-web.cjs` 自检 importmap 指向的产物是否齐全 |
 

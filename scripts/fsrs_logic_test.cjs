@@ -273,7 +273,7 @@ const fmtIvl = d => d < 1 ? `${Math.round(d * 1440)} 分钟` : `${d.toFixed(4)} 
     const readme = fs.readFileSync(path.join(repoRoot, "README.md"), "utf8");
 
     /* 10a. FSRS 移植版本：README 显示的 ts-fsrs 版本必须与 FSRS_TS_VERSION 一致。
-       README 里是 Markdown 链接（[ts-fsrs](url) **v6.0.0**），故允许链接目标与强调符号穿插 */
+       README 里是 Markdown 链接（[ts-fsrs](url) **v6.0.1**），故允许链接目标与强调符号穿插 */
     ok("FSRS_TS_VERSION 是合法版本号", /^\d+\.\d+\.\d+$/.test(FSRS_TS_VERSION));
     const readmeFsrs = readme.match(/ts-fsrs\b[^\n]*?\bv(\d+\.\d+\.\d+)/);
     ok(`README 显示 ts-fsrs v${FSRS_TS_VERSION}`, !!readmeFsrs && readmeFsrs[1] === FSRS_TS_VERSION);

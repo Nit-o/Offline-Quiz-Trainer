@@ -137,7 +137,7 @@ async function main() {
     ok(portVersion === TS_FSRS_VERSION, "移植常量与 index.html 一致", `port=${portVersion}`);
 
     /* ---- 2. 真值表：新卡 / 学习步 0-1 / 复习（含提前复习）/ 重学 ---- */
-    console.log("\n[rows] FSRS-7 关键调度行（dr=0.90，期望值取自 ts-fsrs@6.0.0 实测）");
+    console.log("\n[rows] FSRS-7 关键调度行（dr=0.90，期望值取自 ts-fsrs@6.0.1 实测）");
     const LRN0 = { stability: 0.1104, stabilityFast: 0.08832, difficulty: 6.1686, state: FSRS_STATE.Learning, learningStep: 0, reps: 1, scheduledDays: 1 / 1440, lastReviewAt: "2026-01-01T00:00:00Z" };
     const LRN1 = { stability: 0.41502251, stabilityFast: 10.26968277, difficulty: 6.109214, state: FSRS_STATE.Learning, learningStep: 1, reps: 2, scheduledDays: 27.467002 / 1440, lastReviewAt: "2026-01-01T00:01:00Z" };
     const REV = { stability: 3.9221, stabilityFast: 3.13768, difficulty: 3.53072398, state: FSRS_STATE.Review, reps: 1, scheduledDays: 4.777721809, lastReviewAt: "2026-01-01T00:00:00Z" };

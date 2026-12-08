@@ -2426,7 +2426,7 @@ class BankCache {
     }
 }
 
-/* ===== FSRS Engine — 移植自 ts-fsrs v6.0.0 / FSRS-7（MIT License）=====
+/* ===== FSRS Engine — 移植自 ts-fsrs v6.0.1 / FSRS-7（MIT License）=====
    上游：open-spaced-repetition/ts-fsrs
      算法 packages/fsrs/src/models/fsrs-7/{algorithm,constants}.ts
      调度 packages/fsrs/src/middlewares/{learning-steps,monotonic-interval,maximum-interval,scheduled-days}
@@ -2435,7 +2435,7 @@ class BankCache {
    FSRS-7 为双轨迹模型：记忆状态 {stability, stabilityFast, difficulty}，间隔可为分钟级。
    版本号唯一来源：FSRS_TS_VERSION（README 与 scripts/fsrs_compare.cjs 均引用同一值）。
    对拍验证见 scripts/fsrs_compare.cjs（npm install ts-fsrs@<FSRS_TS_VERSION> 到 .tmp-fsrs，仅用于对拍） */
-export const FSRS_TS_VERSION = "6.0.0";
+export const FSRS_TS_VERSION = "6.0.1";
 const FSRS_STATE = Object.freeze({ New: 0, Learning: 1, Review: 2, Relearning: 3 });
 const FSRS_RATING = Object.freeze({ Again: 1, Hard: 2, Good: 3, Easy: 4 });
 const FSRS_GRADES = Object.freeze([1, 2, 3, 4]);
