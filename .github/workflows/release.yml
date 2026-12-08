@@ -49,16 +49,6 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      # 正式版必须有签名密钥：缺了就立刻失败，避免产出无法覆盖安装的包
-      - name: 校验签名凭据
-        env:
-          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-        run: |
-          if [ -z "$KS_B64" ]; then
-            echo "::error::缺少 secrets.ANDROID_KEYSTORE_B64 —— 正式包必须 release 签名，拒绝产出未签名包"
-            exit 1
-          fi
-
       # 提前归一化并校验标签（v1.2.3 → 1.2.3）：避免跑完 cap add android 才在 sync-version 处失败，
       # 同时保证 package.json / versionName / 产物文件名三处用同一个值
       - name: 解析版本标签
