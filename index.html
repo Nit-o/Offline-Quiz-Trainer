@@ -647,6 +647,37 @@
             color: var(--text-soft);
             &:empty { display: none; }
         }
+        /* 二级分类菜单（手风琴） */
+        .bank-cache-category { margin-bottom: var(--sp-2); }
+        .bank-cache-category-header {
+            display: flex; align-items: center; gap: var(--sp-2);
+            padding: var(--sp-2) var(--sp-3); margin-inline: calc(var(--sp-2) * -1);
+            border-radius: var(--radius); font-size: var(--text-sm); font-weight: 600;
+            color: var(--text-soft); cursor: pointer; user-select: none;
+            transition: background 0.2s, color 0.2s;
+        }
+        .bank-cache-category-header:hover { background: var(--surface-alt); color: var(--text); }
+        .bank-cache-category-header:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+        .bank-cache-category-header .category-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bank-cache-category-header .category-count {
+            font-size: var(--text-xs); font-weight: 500; color: var(--text-muted);
+            background: var(--surface-alt); padding: 1px 6px; border-radius: 999px;
+        }
+        .bank-cache-category-header .chevron {
+            flex-shrink: 0; width: 14px; height: 14px; color: var(--text-muted);
+            transition: transform 0.2s ease; transform: rotate(90deg);
+        }
+        .bank-cache-category.is-collapsed .chevron { transform: rotate(0deg); }
+        .bank-cache-category-content {
+            overflow: hidden; transition: max-height 0.25s ease, opacity 0.2s ease;
+            max-height: 10000px; opacity: 1;
+        }
+        .bank-cache-category.is-collapsed .bank-cache-category-content {
+            max-height: 0; opacity: 0; pointer-events: none;
+        }
+        .bank-cache-category .bank-cache-item {
+            padding-left: calc(var(--sp-3) + 14px + var(--sp-2));
+        }
         .bank-cache-empty { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
         /* 份数不限，列表可能很长：自身滚动，不把菜单撑成长条 */
         #bankCacheList {
@@ -4638,7 +4669,7 @@ class ToastComponent {
 class QuizController {
     #bus = new EventBus(); #quizState = null; #currentIdx = 0; #mode = "practice";
     #questions = []; #masteredSet = new Set(); #settings; #history;
-    #justAnswered = false; #autoNextId = null; #bankSel = new Set();
+    #justAnswered = false; #autoNextId = null; #bankSel = new Set(); #collapsedCategories = new Set();
     #parser = new QuestionParser(); #timer; #els;
     #fsrsEngine = new FsrsEngine();
     /* 重评用的原始卡快照（key = 题干全文）与随机选项顺序由题目对象上的 _order 缓存；
@@ -5410,7 +5441,13 @@ class QuizController {
         this.#renderBankCacheItems(banks);
     }
 
-    /* 渲染缓存列表项（支持搜索过滤和排序） */
+    /* 根据题库名称前缀（如 "分类-名称"）提取分类名，没有前缀则归为 "未分类" */
+    #getCategoryName(name) {
+        const match = name.match(/^([^\-\\\/\_]+)[\-\\\/\_](.+)$/);
+        return match ? match[1].trim() : "未分类";
+    }
+
+    /* 渲染缓存列表项（支持搜索过滤、分类分组和排序） */
     #renderBankCacheItems(banks) {
         const listEl = this.#els.bankCacheList; if (!listEl) return;
         const recentIds = BankCache.getRecentIds();
@@ -5441,7 +5478,16 @@ class QuizController {
             return;
         }
         
-        filtered.forEach(b => {
+        // 按分类分组
+        const groups = new Map();
+        for (const b of filtered) {
+            const cat = this.#getCategoryName(b.name);
+            if (!groups.has(cat)) groups.set(cat, []);
+            groups.get(cat).push(b);
+        }
+
+        // 渲染单个题库项
+        const renderBankItem = (b) => {
             const item = document.createElement("div"); item.className = "bank-cache-item";
             if (this.#bankSel.has(b.id)) item.classList.add("is-selected");
             
@@ -5488,8 +5534,47 @@ class QuizController {
             actions.append(load, del);
             
             item.append(main, actions);
-            listEl.appendChild(item);
-        });
+            return item;
+        };
+
+        // 渲染手风琴分类菜单
+        for (const [cat, items] of groups) {
+            const catEl = document.createElement("div"); catEl.className = "bank-cache-category";
+            const isCollapsed = this.#collapsedCategories.has(cat);
+            if (isCollapsed) catEl.classList.add("is-collapsed");
+
+            const header = document.createElement("div"); header.className = "bank-cache-category-header";
+            header.setAttribute("role", "button");
+            header.setAttribute("aria-expanded", String(!isCollapsed));
+            header.tabIndex = 0;
+
+            const nameSpan = document.createElement("span"); nameSpan.className = "category-name"; nameSpan.textContent = cat;
+            const countSpan = document.createElement("span"); countSpan.className = "category-count"; countSpan.textContent = `${items.length} 份`;
+            
+            const chevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            chevron.setAttribute("class", "icon-sm chevron"); chevron.setAttribute("viewBox", "0 0 24 24");
+            const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+            use.setAttribute("href", "#icon-next");
+            chevron.appendChild(use);
+
+            header.append(nameSpan, countSpan, chevron);
+
+            const content = document.createElement("div"); content.className = "bank-cache-category-content";
+            items.forEach(b => content.appendChild(renderBankItem(b)));
+
+            header.addEventListener("click", () => {
+                const collapsed = catEl.classList.toggle("is-collapsed");
+                header.setAttribute("aria-expanded", String(!collapsed));
+                if (collapsed) this.#collapsedCategories.add(cat);
+                else this.#collapsedCategories.delete(cat);
+            });
+            header.addEventListener("keydown", e => {
+                if (e.key === "Enter" || e.key === " ") { e.preventDefault(); header.click(); }
+            });
+
+            catEl.append(header, content);
+            listEl.appendChild(catEl);
+        }
     }
 
     /* 过滤缓存列表（搜索） */
