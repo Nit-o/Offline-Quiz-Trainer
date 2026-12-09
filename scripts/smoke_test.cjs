@@ -274,6 +274,9 @@ const assert = (cond, msg) => { if (cond) console.log('  ✓', msg); else { fail
 const flush = () => new Promise(r => setTimeout(r, 30));
 
 (async () => {
+    /* App Entry 是 async（PersistKV.init → new QuizController），DOM 首次渲染发生在微任务之后，
+       故先等一轮再断言初始态。 */
+    await flush();
     console.log('== 1. 初始化 ==');
     assert(els.fileStatus.innerText === '', '初始化后无加载文案');
     assert(els.bankCacheList.children.length === 1 && els.bankCacheList.children[0].className === 'bank-cache-empty', '缓存列表显示空状态');
@@ -1499,33 +1502,42 @@ const flush = () => new Promise(r => setTimeout(r, 30));
     assert(els.bankCacheList.children.length === bankTotal - 1 && els.bankCacheBar.hidden, '删除后列表与操作条状态正确');
 
     console.log('== 22. 题库缓存：份数不限、配额腾挪 ==');
-    /* BankCache 是纯存储逻辑：抽出类源码注入不同的 localStorage 桩，
-       用「总预算」模型模拟真实配额（真实 localStorage 限的是总量，不是单条） */
-    const bankSrc = html.slice(html.indexOf('class BankCache {'), html.indexOf('/* ===== FSRS Engine'));
-    const BankCacheClass = new Function('localStorage', `${bankSrc}\nreturn BankCache;`);
-    const makeStore = (budget = Infinity) => {
+    /* BankCache 是纯存储逻辑：抽出类源码注入「总预算」模型模拟真实配额
+       （真实配额限的是总量，不是单条）。BankCache 经 PersistKV 读写，
+       故注入 PersistKV 桩（而非直接注入 localStorage）——这是 PersistKV 重构后的正确接缝。
+       注意：不能包含 BankStore，它引用 CapacitorBridge.Filesystem 等原生 API。 */
+    const cacheStart = html.indexOf('class BankCache {');
+    const storeComment = html.indexOf('/* ===== BankStore — 题库 Filesystem 存储');
+    const endComment = html.indexOf('/* ===== FSRS Engine');
+    const bankSrc = html.slice(cacheStart, storeComment > -1 ? storeComment : endComment);
+    /* 工厂：给定配额预算返回 { C, store } */
+    const makeCache = (budget = Infinity) => {
         const m = new Map();
         const size = (k, v) => k.length + v.length;
         const used = () => [...m.entries()].reduce((n, [k, v]) => n + size(k, v), 0);
-        return {
+        const s = {
             map: m,
             getItem: k => (m.has(k) ? m.get(k) : null),
             setItem: (k, v) => {
-                const s = String(v);
-                const next = used() - (m.has(k) ? size(k, m.get(k)) : 0) + size(k, s);
+                const str = String(v);
+                const next = used() - (m.has(k) ? size(k, m.get(k)) : 0) + size(k, str);
                 if (next > budget) { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; }
-                m.set(k, s);
+                m.set(k, str);
             },
             removeItem: k => m.delete(k),
         };
+        const persistKV = { get: k => s.getItem(k), set: (k, v) => s.setItem(k, v), remove: k => s.removeItem(k) };
+        const C = new Function('PersistKV', `${bankSrc}\nreturn BankCache;`)(persistKV);
+        return { C, s };
     };
     const mkBank = (i, chars = 8) => ({ id: `b${i}`, name: `第${i}章.md`, importedAt: i, count: 1, questions: [{ text: 'x'.repeat(chars) }] });
-    const payloadKeys = s => [...s.map.keys()].filter(k => k.startsWith('quiz_bank_') && k !== 'quiz_bank_index');
+    /* 本体键：quiz_bank_<id>；quiz_bank_index / quiz_bank_recent 是索引类键，不算本体 */
+    const payloadKeys = s => [...s.map.keys()].filter(k => k.startsWith('quiz_bank_') && k !== 'quiz_bank_index' && k !== 'quiz_bank_recent');
     const consistent = (C, s) => C.list().every(b => s.map.has(`quiz_bank_${b.id}`)) && payloadKeys(s).length === C.list().length;
 
     {
         /* 份数不限：远超旧上限的份数全部保留，最旧的也不被挤掉 */
-        const s = makeStore(); const C = BankCacheClass(s);
+        const { C, s } = makeCache();
         const N = 30;
         let allOk = true;
         for (let i = 1; i <= N; i++) allOk = C.save(mkBank(i)).ok && allOk;
@@ -1536,7 +1548,7 @@ const flush = () => new Promise(r => setTimeout(r, 30));
     }
     {
         /* 配额腾挪：预算只够两份大题库，写第三份时必须先挤掉最旧的再写，而不是直接失败 */
-        const s = makeStore(1500); const C = BankCacheClass(s);
+        const { C, s } = makeCache(1500);
         assert(C.save(mkBank(1, 400)).ok, '预算内第 1 份写入成功');
         assert(C.save(mkBank(2, 400)).ok, '预算内第 2 份写入成功');
         const third = C.save(mkBank(3, 400));

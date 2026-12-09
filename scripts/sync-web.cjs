@@ -77,7 +77,7 @@ console.log(`[sync-web] KaTeX 版本注入：${katexVersion}`);
      "@capgo/capacitor-share-target"  → share-target/index.js（dist/esm/index.js 打包）
      "com.quiztrainer.savefile"       → save-file/index.js（本地插件 dist/esm/index.js 打包）
      "com.quiztrainer.folderimport"   → folder-import/index.js（本地插件 dist/esm/index.js 打包）
-     "@capgo/capacitor-fast-sql"      → fast-sql/index.js（原生 SQLite 持久化，dist/esm/index.js 打包） */
+     存储使用 IndexedDB + Capacitor Filesystem，不依赖原生 SQLite。 */
 const entries = [
     ['@capacitor/core', 'dist/index.js', 'core/index.js'],
     ['@capacitor/share', null, 'share/index.js'],
@@ -86,7 +86,6 @@ const entries = [
     ['@capgo/capacitor-share-target', null, 'share-target/index.js'],
     ['com.quiztrainer.savefile', null, 'save-file/index.js'],
     ['com.quiztrainer.folderimport', null, 'folder-import/index.js'],
-    ['@capgo/capacitor-fast-sql', null, 'fast-sql/index.js'],
 ];
 /* 本地插件（package.json 里 file: 协议）解析到仓库原目录：
    pnpm 会把 file: 依赖复制进 node_modules/.pnpm 虚拟存储且不随源码更新，
@@ -118,8 +117,7 @@ for (const [pkg, file, dst] of entries) {
             target: 'es2022',
             charset: 'utf8',
             logLevel: 'warning',
-            /* 裸包名一律 external：跨包依赖经 importmap 解析（core 必须全局单例），
-               fast-sql 的 @sqlite.org/sqlite-wasm 仅 Web 平台动态触发，原生不加载 */
+            /* 裸包名一律 external：跨包依赖经 importmap 解析（core 必须全局单例） */
             external: IMPORTMAP_KEYS,
         });
     } catch (e) {
@@ -127,6 +125,33 @@ for (const [pkg, file, dst] of entries) {
     }
 }
 console.log(`[sync-web] esbuild 打包 ${entries.length} 个 Capacitor 模块 → vendor/capacitor/`);
+
+/* 2.5 Markdown 渲染库（纯 JS、完全离线，无安装脚本/原生代码/网络请求）：
+      markdown-it → vendor/markdown-it/index.js（ESM 入口 dist/markdown-it.mjs，依赖全部内联）
+      dompurify   → vendor/dompurify/index.js（ESM 入口 dist/purify.es.mjs，零依赖）
+      与 KaTeX 一样本地打包，不引入任何远程资源。 */
+const renderLibs = [
+    ['markdown-it', path.join('dist', 'markdown-it.mjs'), path.join(DIST, 'vendor', 'markdown-it', 'index.js')],
+    ['dompurify', path.join('dist', 'purify.es.mjs'), path.join(DIST, 'vendor', 'dompurify', 'index.js')],
+];
+for (const [pkg, file, outfile] of renderLibs) {
+    const entry = path.join(NM, pkg, file);
+    if (!exists(entry)) fail(`缺少依赖 ${pkg}（${file}），请先执行 pnpm install`);
+    try {
+        esbuild.buildSync({
+            entryPoints: [entry],
+            outfile,
+            bundle: true,
+            format: 'esm',
+            target: 'es2022',
+            charset: 'utf8',
+            logLevel: 'warning',
+        });
+    } catch (e) {
+        fail(`esbuild 打包 ${pkg} 失败：${e?.message || e}`);
+    }
+}
+console.log(`[sync-web] esbuild 打包 ${renderLibs.length} 个 Markdown 渲染库 → vendor/markdown-it + vendor/dompurify`);
 
 /* 3. 自检：index.html 的 importmap 与产物一一对应 */
 const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');

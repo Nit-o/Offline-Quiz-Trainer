@@ -19,10 +19,11 @@
     "@capacitor/filesystem": "^8.1.5",
     "@capacitor/share": "^8.0.3",
     "@capacitor/synapse": "^1.0.4",
-    "@capgo/capacitor-fast-sql": "^8.3.4",
     "@capgo/capacitor-share-target": "^8.0.68",
     "com.quiztrainer.folderimport": "file:native-plugins/folder-import",
-    "com.quiztrainer.savefile": "file:native-plugins/save-file"
+    "com.quiztrainer.savefile": "file:native-plugins/save-file",
+    "dompurify": "^3.5.1",
+    "markdown-it": "^15.0.3"
   },
   "devDependencies": {
     "@capacitor/android": "^8.6.2",

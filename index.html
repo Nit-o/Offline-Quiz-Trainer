@@ -246,6 +246,28 @@
             padding: var(--sp-2) var(--sp-4); font-size: var(--text-xs);
             color: var(--text-muted); background: var(--surface); border-block-end: 1px solid var(--divider);
         }
+        /* markdown-it 渲染产物：列表、段落、表格、blockquote 与代码块的对齐（容器内 66ch 度量） */
+        .question-title ul, .explanation-content ul, .subjective-answer ul,
+        .wrong-card-explanation ul { padding-left: 1.5em; list-style: disc; }
+        .question-title ol, .explanation-content ol, .subjective-answer ol,
+        .wrong-card-explanation ol { padding-left: 1.5em; list-style: decimal; }
+        .question-title p, .explanation-content p, .subjective-answer p,
+        .wrong-card-explanation p { margin-block: var(--sp-2); }
+        .question-title img, .explanation-content img, .subjective-answer img,
+        .wrong-card-explanation img { max-width: 100%; height: auto; border-radius: var(--radius); display: block; margin-block: var(--sp-3); }
+        .question-title table, .explanation-content table, .subjective-answer table,
+        .wrong-card-explanation table { border-collapse: collapse; margin-block: var(--sp-3); width: 100%; }
+        .question-title th, .question-title td, .explanation-content th, .explanation-content td,
+        .subjective-answer th, .subjective-answer td, .wrong-card-explanation th, .wrong-card-explanation td
+        { border: var(--bw-1) solid var(--divider); padding: var(--sp-2) var(--sp-3); }
+        .question-title blockquote, .explanation-content blockquote, .subjective-answer blockquote,
+        .wrong-card-explanation blockquote { border-left: var(--bw-3) solid var(--divider); padding-left: var(--sp-4); color: var(--text-soft); margin-block: var(--sp-3); }
+        /* 远程/未导入图片占位：与正文区分，不产生网络请求 */
+        .remote-img-blocked {
+            display: inline-block; padding: var(--sp-1) var(--sp-3);
+            background: var(--surface-alt); border: var(--bw-1) dashed var(--divider);
+            border-radius: var(--radius); font-size: var(--text-xs); color: var(--text-muted);
+        }
 
         .container {
             max-width: 860px;
@@ -979,6 +1001,72 @@
                 font-weight: 600;
                 white-space: nowrap;
             }
+        }
+
+        /* Quiz search bar (phase 3) */
+        .quiz-search-bar {
+            display: flex;
+            align-items: center;
+            gap: var(--space-related);
+            margin-block-end: var(--sp-4);
+            padding: var(--sp-3);
+            background: var(--surface-alt);
+            border-radius: var(--radius);
+            border: 1px solid var(--divider);
+
+            & .quiz-search-input {
+                flex: 1;
+                min-width: 0;
+                padding: var(--sp-3) var(--sp-4);
+                border: 1px solid var(--divider);
+                border-radius: var(--radius);
+                background: var(--surface);
+                color: var(--text);
+                font-size: var(--text-sm);
+                outline: none;
+                transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
+
+                &:focus {
+                    border-color: var(--primary);
+                    box-shadow: 0 0 0 2px var(--primary-glow);
+                }
+
+                &::placeholder { color: var(--text-muted); }
+            }
+
+            & .quiz-search-clear {
+                flex: none;
+                width: 32px;
+                height: 32px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border: none;
+                background: transparent;
+                color: var(--text-muted);
+                font-size: var(--text-sm);
+                cursor: pointer;
+                border-radius: var(--radius);
+                transition: background .15s var(--ease), color .15s var(--ease);
+
+                &:hover { background: var(--divider); color: var(--text); }
+            }
+
+            & .quiz-search-result {
+                flex: none;
+                font-size: var(--text-xs);
+                color: var(--text-muted);
+                white-space: nowrap;
+            }
+        }
+
+        /* Search highlight */
+        mark.search-highlight {
+            background: var(--accent);
+            color: var(--on-accent);
+            padding: 0 2px;
+            border-radius: 2px;
+            font-weight: 600;
         }
 
         /* Question content — centered via max-width */
@@ -1777,7 +1865,13 @@
                             <div class="progress-bar" id="progressBar" style="width:0%"></div>
                         </div>
                         <span class="q-counter" aria-label="当前题目编号"><span id="currentQ">1</span>/<span id="totalQ">0</span></span>
-                        <span class="q-mark-badge hidden" id="markBadge">★ 已标记</span>
+                        <span class="q-mark-badge hidden" id="markBadge">★ 已收藏</span>
+                    </div>
+                    <!-- 题目搜索（阶段 3：内联搜索） -->
+                    <div class="quiz-search-bar" id="quizSearchBar" hidden>
+                        <input type="search" class="quiz-search-input" id="quizSearchInput" placeholder="搜索题目内容…" aria-label="搜索题目" autocomplete="off" spellcheck="false">
+                        <button type="button" class="quiz-search-clear" id="quizSearchClear" aria-label="清空搜索" title="清空搜索">✕</button>
+                        <span class="quiz-search-result" id="quizSearchResult" aria-live="polite"></span>
                     </div>
                     <!-- 题目与选项 -->
                     <div class="touch-swipe-zone" id="touchSwipeZone">
@@ -1795,7 +1889,8 @@
                             <button id="nextBtn" class="btn" aria-label="下一题" aria-keyshortcuts="ArrowRight">下一题 <svg class="icon-sm" aria-hidden="true"><use href="#icon-next"/></svg></button>
                         </div>
                         <div class="controls-group controls-group--ctx controls-group--destructive">
-                            <button id="markBtn" class="btn btn-ghost btn-sm" aria-label="标记当前题目" aria-keyshortcuts="m"><svg class="icon-sm" aria-hidden="true"><use href="#icon-star"/></svg> <span class="btn-text">标记</span></button>
+                            <button id="markBtn" class="btn btn-ghost btn-sm" aria-label="收藏当前题目" aria-keyshortcuts="m"><svg class="icon-sm" aria-hidden="true"><use href="#icon-star"/></svg> <span class="btn-text">收藏</span></button>
+                            <button id="noteBtn" class="btn btn-ghost btn-sm" aria-label="编辑当前题目的笔记" aria-keyshortcuts="n"><svg class="icon-sm" aria-hidden="true"><use href="#icon-edit"/></svg> <span class="btn-text">笔记</span></button>
                             <button id="masterBtn" class="btn btn-ghost btn-sm" aria-label="标记为已掌握" aria-keyshortcuts="Shift+M"><svg class="icon-sm" aria-hidden="true"><use href="#icon-check"/></svg> <span class="btn-text">已掌握</span></button>
                         </div>
                     </div>
@@ -2033,6 +2128,25 @@
     </div>
 </dialog>
 
+<!-- 题目笔记对话框（阶段 4）：轻量文本笔记，随 FSRS 备份一并导出 -->
+<dialog class="preset-dialog" id="noteDialog" aria-labelledby="noteDialogTitle">
+    <div class="preset-dialog-panel">
+        <div class="preset-dialog-header">
+            <span class="preset-dialog-title" id="noteDialogTitle">题目笔记</span>
+            <button type="button" id="noteDialogClose" class="preset-dialog-close" aria-label="关闭">×</button>
+        </div>
+        <p class="preset-dialog-hint" id="noteQuestion"></p>
+        <div class="preset-dialog-body">
+            <label for="noteText" class="visually-hidden">笔记内容</label>
+            <textarea id="noteText" rows="8" spellcheck="false" autocomplete="off" placeholder="在此记录你对这道题的理解、易错点或记忆口诀（最多 2000 字）…"></textarea>
+        </div>
+        <div class="preset-dialog-actions">
+            <button type="button" id="noteCancelBtn" class="btn btn-outline">取消</button>
+            <button type="button" id="noteSaveBtn" class="btn">保存笔记</button>
+        </div>
+    </div>
+</dialog>
+
 <!-- 导入入口（合并）：文件 / 剪贴板 / FSRS 备份 三条路径收敛到一个对话框，
      剪贴板无读取权限（Android WebView）时再降级为手动粘贴（复用同一 textarea）。 -->
 <dialog class="preset-dialog" id="importFsrsDialog" aria-labelledby="importFsrsDialogTitle" aria-describedby="importFsrsDialogHint">
@@ -2074,7 +2188,8 @@
         "@capgo/capacitor-share-target": "./vendor/capacitor/share-target/index.js",
         "com.quiztrainer.savefile": "./vendor/capacitor/save-file/index.js",
         "com.quiztrainer.folderimport": "./vendor/capacitor/folder-import/index.js",
-        "@capgo/capacitor-fast-sql": "./vendor/capacitor/fast-sql/index.js"
+        "markdown-it": "./vendor/markdown-it/index.js",
+        "dompurify": "./vendor/dompurify/index.js"
     }
 }
 </script>
@@ -2089,7 +2204,10 @@
 globalThis.CapacitorBridge = {
     isNative: () => false,
     Share: null, Filesystem: null, Directory: null, Encoding: null,
-    CapacitorShareTarget: null, SaveFile: null, FolderImport: null, App: null, FastSQL: null,
+    CapacitorShareTarget: null, SaveFile: null, FolderImport: null, App: null,
+    /* convertFileSrc：把本地文件 URI 转成 WebView 本地 scheme URL（Android https://localhost/_capacitor_file_/…）。
+       纯本地转换，不发起网络请求；Web 平台为恒等函数。图片加载优先走它（见 BankStore.imageUrl）。 */
+    convertFileSrc: null,
     ready: Promise.resolve(),
 };
 (async () => {
@@ -2116,6 +2234,7 @@ globalThis.CapacitorBridge = {
             Object.assign(globalThis.CapacitorBridge, {
                 isNative: () => !!(Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()),
                 Share, Filesystem, Directory, Encoding, CapacitorShareTarget, SaveFile, FolderImport,
+                convertFileSrc: typeof Capacitor?.convertFileSrc === "function" ? p => Capacitor.convertFileSrc(p) : null,
             });
         } catch (e) {
             console.warn("[CapacitorBridge] 原生桥加载失败，使用 Web 降级模式:", e?.message || e);
@@ -2130,15 +2249,7 @@ globalThis.CapacitorBridge = {
         } catch (e) {
             console.warn("[CapacitorBridge] @capacitor/app 不可用（返回键处理降级）:", e?.message || e);
         }
-        /* @capgo/capacitor-fast-sql 为可选增强（原生 SQLite 持久化）。单独 import：
-           加载失败时仅存储层降级回 localStorage（PersistKV 处理），不影响上面的必需插件。 */
-        const fastSqlPkg = "@capgo/capacitor-fast-sql";
-        try {
-            const { CapgoCapacitorFastSql } = await import(fastSqlPkg);
-            globalThis.CapacitorBridge.FastSQL = CapgoCapacitorFastSql ?? null;
-        } catch (e) {
-            console.warn("[CapacitorBridge] @capgo/capacitor-fast-sql 不可用（存储层降级 localStorage）:", e?.message || e);
-        }
+        /* 存储使用 IndexedDB + Capacitor Filesystem，不依赖原生 SQLite */
     })();
     globalThis.CapacitorBridge.ready = load;
     await load;
@@ -2230,6 +2341,10 @@ const readFileText = (file, timeoutMs = 20000) => new Promise((resolve, reject) 
    返回的 path），同名文件靠路径区分，排序按路径自然序（第2章 排在 第10章 前）。 */
 const BANK_FILE_RE = /\.(md|markdown|txt)$/i;
 const isBankFile = name => BANK_FILE_RE.test(String(name || ""));
+/* 题库配图：导入时与 .md 一起收集，存 Filesystem 私有目录并重写引用为 quizimg:// 内部映射。
+   svg 允许（<img> 上下文中脚本不执行），远程 http(s) 图片在渲染层被替换为屏蔽标记，不在此列。 */
+const IMAGE_FILE_RE = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
+const isImageFile = name => IMAGE_FILE_RE.test(String(name || ""));
 const bankPath = f => f.webkitRelativePath || f.name || "";
 const byBankPath = (a, b) => bankPath(a).localeCompare(bankPath(b), undefined, { numeric: true, sensitivity: "base" });
 /* 导入前统一整理：按路径去重（同一文件不重复导入）+ 自然排序（章节顺序稳定）。
@@ -2237,6 +2352,54 @@ const byBankPath = (a, b) => bankPath(a).localeCompare(bankPath(b), undefined, {
 const prepareBankFiles = files => {
     const seen = new Set();
     return Array.from(files).filter(f => { const p = bankPath(f); if (seen.has(p)) return false; seen.add(p); return true; }).sort(byBankPath);
+};
+/* 导入输入分流：题库文本（.md/.markdown/.txt）与配图（png/jpg/…）各自去重排序；
+   其它文件（如 .pdf/.zip）忽略。配图按路径建表，供 markdown 相对引用解析。 */
+const splitBankInputs = files => {
+    const bankFiles = [], imageFiles = [], seen = new Set();
+    for (const f of Array.from(files)) {
+        const p = bankPath(f);
+        if (seen.has(p)) continue;
+        seen.add(p);
+        if (isBankFile(p)) bankFiles.push(f);
+        else if (isImageFile(p)) imageFiles.push(f);
+    }
+    bankFiles.sort(byBankPath); imageFiles.sort(byBankPath);
+    return { bankFiles, imageFiles };
+};
+/* 题库 id：时间戳 36 进制 + 随机后缀（同一毫秒内多次导入不撞车） */
+const genBankId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+/* 路径规范化：解析 md 相对图片引用（./、../、多级目录）为与 bankPath 同口径的正斜杠路径 */
+const normalizeRelPath = p => {
+    const parts = [];
+    for (const seg of String(p).replace(/\\/g, "/").split("/")) {
+        if (!seg || seg === ".") continue;
+        if (seg === "..") parts.pop();
+        else parts.push(seg);
+    }
+    return parts.join("/");
+};
+/* Markdown 图片引用重写：把 md 文本中可解析到本地文件的 ![alt](rel) 换成 ![alt](quizimg://bankId/imgId)，
+   并返回引用到的图片清单 [{ imgId, file }]。解析不到的引用原样保留——渲染层会显示「图片未导入」占位，
+   http(s) 远程引用渲染层替换为「远程图片已屏蔽」，两者都不会发起网络请求。 */
+const MD_IMG_RE = /!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/g;
+const rewriteImageRefs = (text, mdFilePath, imageByPath, bankId) => {
+    const dir = mdFilePath.includes("/") ? mdFilePath.slice(0, mdFilePath.lastIndexOf("/")) : "";
+    const used = [];
+    const out = String(text).replace(MD_IMG_RE, (whole, alt, src) => {
+        if (/^(quizimg|https?|ftp|data):/i.test(src)) return whole; /* 已映射 / 远程 / data：不动 */
+        const decoded = (() => { try { return decodeURIComponent(src); } catch { return src; } })();
+        const base = normalizeRelPath(dir ? `${dir}/${decoded}` : decoded).toLowerCase();
+        const altKey = normalizeRelPath(decoded).toLowerCase();
+        const file = imageByPath.get(base) ?? imageByPath.get(altKey);
+        if (!file) return whole;
+        /* imgId：稳定散列 + 原扩展名（缩略图/blob mime 都靠扩展名判断） */
+        const ext = (decoded.match(/\.[a-z0-9]+$/i) || [""])[0].toLowerCase();
+        const imgId = `i${hashSeed(base).toString(36)}${ext}`;
+        used.push({ imgId, file });
+        return `![${alt}](quizimg://${bankId}/${imgId})`;
+    });
+    return { text: out, used };
 };
 /* KaTeX 离线渲染（vendor/katex）：$...$ / $$...$$ / \(...\) / \[...\]；auto-render 默认忽略 <code>/<pre>，行内代码不受影响；渲染失败保持原文 */
 const MATH_OPTS = { delimiters: [
@@ -2250,10 +2413,39 @@ const renderMath = el => {
     try { window.renderMathInElement(el, MATH_OPTS); } catch { /* 保持原文 */ }
 };
 
-/* ===== Markdown Parser — code blocks wrapped in <figure> + <figcaption> (CLT context anchor) ===== */
+/* ===== Markdown Parser — markdown-it + DOMPurify（主路径）/ 正则白名单（降级路径） =====
+   主路径：markdown-it 渲染完整 Markdown，DOMPurify 清洗 XSS；
+     - 图片：quizimg://bankId/imgId 内部映射 → <img data-quizimg>（渲染后异步解析为本地文件 URL，懒加载）；
+       http(s)/ftp 远程图片一律替换为「已屏蔽」标记，绝不发起网络请求；
+     - 远程链接的 href 经 DOMPurify hook 剥离（离线应用不做外部导航）；
+     - $...$ / $$...$$ 数学公式先隔离为占位符，渲染+清洗后还原为纯文本，交给 KaTeX auto-render。
+   降级路径：库加载失败（file:// 直开 / 无 importmap 的环境）时沿用旧的正则白名单实现，
+   语义与旧版完全一致（整体转义 + br/sub/sup 白名单 + 代码块隔离）。 */
 class MarkdownParser {
+    static #md = null;      /* markdown-it 实例 */
+    static #purify = null;  /* DOMPurify 实例 */
+    /* 应用启动时注入（见 loadMarkdownLibs）；未注入时走降级路径 */
+    static init(md, purify) { this.#md = md; this.#purify = purify; }
+    static get enhanced() { return !!(this.#md && this.#purify); }
     static parse(text) {
         if (!text) return "";
+        return this.enhanced ? this.#parseEnhanced(text) : this.#parseLegacy(text);
+    }
+    /* DOMPurify 配置：放行 data-quizimg / loading（懒加载图片占位），其余按默认白名单 */
+    static #PURIFY_CFG = { ADD_ATTR: ["data-quizimg", "loading"] };
+    static #parseEnhanced(text) {
+        const md = this.#md, purify = this.#purify;
+        /* 数学公式隔离：私有区字符做占位（markdown-it 会把 NULL 字符替换为 U+FFFD，不能用 \u0000） */
+        const held = [];
+        const hold = s => { const token = `\uE000${held.length}\uE001`; held.push(s); return token; };
+        const src = String(text)
+            .replace(/\$\$([\s\S]+?)\$\$/g, m => hold(m))
+            .replace(/\$([^$\n]+?)\$/g, m => hold(m));
+        let html = md.render(src);
+        html = purify.sanitize(html, this.#PURIFY_CFG);
+        return html.replace(/\uE000(\d+)\uE001/g, (_, n) => esc(held[+n]));
+    }
+    static #parseLegacy(text) {
         /* 题库文本不可信：先整体转义，仅放行无属性的 <br>/<sub>/<sup>（大小写/自闭合均可），
            其余 HTML 一律按文本渲染；后续 markdown 规则都在已转义文本上运行，不再逐段 esc。
            代码块/行内代码先隔离为占位符（避免二次改写），白名单还原在其后——代码里的 <br> 按字面显示 */
@@ -2269,6 +2461,63 @@ class MarkdownParser {
             .replace(/^#{1,6}\s+(.+)/gm, (_, t) => `<h3>${t}</h3>`)
             .replace(/\n/g, "<br>")
             .replace(/\u0000QBT(\d+)\u0000/g, (_, n) => held[+n]);
+    }
+}
+
+/* ===== resolveQuizImages =====
+   解析 quizimg:// 引用为本地 URL（convertFileSrc 或 Blob URL fallback）。
+   异步执行，不阻塞渲染；大图只按需解析、不批量转 Blob URL。 */
+const resolveQuizImages = async el => {
+    if (!el) return;
+    const imgs = el.querySelectorAll('img[data-quizimg]');
+    for (const img of imgs) {
+        const ref = img.getAttribute('data-quizimg') || '';
+        const slash = ref.indexOf('/');
+        if (slash < 0) continue;
+        const bankId = ref.slice(0, slash);
+        const imgId = ref.slice(slash + 1);
+        let url = null;
+        try { url = await BankStore.imageUrl(bankId, imgId, { thumb: false }); } catch { /* ignore */ }
+        if (url) img.setAttribute('src', url);
+        else img.setAttribute('src', ''); /* 占位：显示 alt 文本 */
+    }
+};
+
+/* 加载 Markdown 渲染库（本地 vendor 打包，importmap 解析；失败静默降级到正则路径）。
+   两个库均为纯 JS：无安装脚本、无原生代码、无网络请求，不引入任何远程资源。
+   DOMPurify 的 ESM 默认导出在浏览器里是已绑定的实例（createDOMPurify() 在模块求值时执行）；
+   无 DOM 的环境下它会退化为未绑定的工厂函数——此时一律视为不可用，绝不启用未清洗的渲染路径。 */
+async function loadMarkdownLibs() {
+    try {
+        const [mi, dp] = await Promise.all([import("markdown-it"), import("dompurify")]);
+        const MarkdownIt = mi.default;
+        /* 兼容两种导出形态：实例（浏览器）/ 工厂（非浏览器，需显式绑定 window） */
+        let purify = dp.default;
+        if (typeof purify === "function" && typeof purify.sanitize !== "function") purify = purify(window);
+        /* 只有确认 isSupported（真实 DOM 可用）才启用；否则降级到正则白名单路径 */
+        if (typeof MarkdownIt !== "function" || !purify?.isSupported || typeof purify.sanitize !== "function") return;
+        const md = new MarkdownIt({ html: false, linkify: false, typographer: false, breaks: true });
+        /* 图片规则：内部映射 → 懒加载占位；远程/未导入 → 文本标记（绝不产生网络请求） */
+        md.renderer.rules.image = (tokens, idx) => {
+            const t = tokens[idx];
+            const src = String(t.attrGet("src") || "");
+            const alt = md.utils.escapeHtml(String(t.content || t.attrGet("alt") || ""));
+            if (/^quizimg:\/\//i.test(src)) {
+                const ref = md.utils.escapeHtml(src.slice("quizimg://".length));
+                return `<img data-quizimg="${ref}" alt="${alt}" loading="lazy">`;
+            }
+            if (/^(https?|ftp):/i.test(src)) return `<span class="remote-img-blocked">[远程图片已屏蔽${alt ? "：" + alt : ""}]</span>`;
+            return `<span class="remote-img-blocked">[图片未导入${alt ? "：" + alt : ""}]</span>`;
+        };
+        /* 纵深防御：即使有漏网的远程 img src / a href，也在清洗阶段剥离 */
+        purify.addHook("uponSanitizeAttribute", (node, data) => {
+            const v = String(data.attrValue || "");
+            if (data.attrName === "src" && /^(https?|ftp):/i.test(v)) data.keepAttr = false;
+            if (data.attrName === "href" && /^(https?|ftp):/i.test(v)) data.keepAttr = false;
+        });
+        MarkdownParser.init(md, purify);
+    } catch (e) {
+        console.warn("[Markdown] markdown-it/dompurify 不可用，降级为正则白名单渲染:", e?.message || e);
     }
 }
 
@@ -2358,54 +2607,86 @@ class Timer {
 /* ===== Storage ===== */
 /* ===== PersistKV — 统一持久化 KV 后端（Repository 隔离层） =====
    所有存储类（StorageAdapter / BankCache / FsrsStore）一律经此类读写，不直接触碰 localStorage：
-     - Web / file:// 直开：localStorage（同步语义与旧版完全一致）。
-     - APK 原生：@capgo/capacitor-fast-sql → Android 原生 SQLite（kv 单表，JSON 字符串原样存），
-       摆脱 WebView localStorage 约 5MB 配额；init 时预载全表到内存，读同步走缓存、写异步写穿。
-       存储单元仍是 JSON 字符串（与旧版同构），未来如需规范化表结构只需替换本类实现。
-   首次启动自动把 localStorage 旧数据迁入 SQLite（事务 + 成功后清空旧键），失败则整体降级回
-   localStorage，旧数据原样保留，绝不因迁移失败丢数据。 */
+     - Web / file:// 直开 / APK 原生：IndexedDB（异步写穿，同步读走内存缓存）。
+     - 摆脱 WebView localStorage 约 5MB 配额；IndexedDB 配额大得多（通常 >50MB）。
+     - 首次启动自动把 localStorage 旧数据迁入 IndexedDB，失败则整体降级回 localStorage。
+   不使用原生 SQLite，确保完全离线可用，无 INTERNET 权限依赖。 */
 class PersistKV {
-    static mode = "local";      /* "local" | "sqlite" */
-    static #db = null;          /* SQLConnection 实例 */
-    static #cache = null;       /* sqlite 模式：全表内存缓存 Map<string,string> */
-    static #queue = Promise.resolve(); /* 写穿队列：串行化落盘，防两次快速写乱序旧值覆盖新值 */
+    static mode = "local";      /* "local" | "idb" */
+    static #db = null;          /* IDBDatabase 实例 */
+    static #cache = null;       /* idb 模式：全表内存缓存 Map<string,string> */
+    static #pendingWrites = []; /* 等待写入队列 */
+    static #writeScheduled = false;
     static lastMigration = 0;   /* 本次启动迁移的旧数据条数（0=无迁移），供 UI 提示 */
-    static degraded = false;    /* SQLite 初始化失败，已回退 localStorage */
-    /* 异步落盘失败回调（sqlite 模式）：由 UI 注册提示用户，绝不静默丢失 */
+    static degraded = false;    /* IndexedDB 初始化失败，已回退 localStorage */
     static onAsyncPersistError = null;
+    static #initPromise = null;
 
-    static isSqlite() { return this.mode === "sqlite"; }
-    static #fast() { return CapacitorBridge.FastSQL; }
-
-    /* 启动时调用一次（App Entry 保证先于任何存储读）。任何失败都降级回 localStorage。 */
+    static isIDB() { return this.mode === "idb"; }
+    
+    /* 启动时调用一次（App Entry 保证先于任何存储读） */
     static async init() {
         if (this.mode !== "local") return;
-        try {
-            await CapacitorBridge.ready;
-            const fast = this.#fast();
-            if (!CapacitorBridge.isNative()) return; /* Web / file:// 直开：保持 localStorage */
-            if (!fast) { /* 原生环境但 FastSQL 插件不可用：标记降级 */
+        if (this.#initPromise) return this.#initPromise;
+        
+        this.#initPromise = (async () => {
+            try {
+                // 检查 IndexedDB 可用性
+                if (typeof indexedDB === "undefined") {
+                    console.warn("[PersistKV] IndexedDB 不可用，保持 localStorage");
+                    return;
+                }
+                
+                // 打开数据库
+                const db = await /** @type {Promise<IDBDatabase>} */ (new Promise((resolve, reject) => {
+                    const request = indexedDB.open("quiztrainer", 1);
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onupgradeneeded = (event) => {
+                        const target = /** @type {IDBOpenDBRequest} */ (event.target);
+                        const db = target.result;
+                        if (!db.objectStoreNames.contains("kv")) {
+                            db.createObjectStore("kv", { keyPath: "k" });
+                        }
+                    };
+                }));
+                
+                this.#db = db;
+                
+                // 预载全表到内存缓存
+                const cache = await new Promise((resolve, reject) => {
+                    const tx = db.transaction("kv", "readonly");
+                    const store = tx.objectStore("kv");
+                    const request = store.getAll();
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => {
+                        const map = new Map();
+                        for (const item of request.result || []) {
+                            map.set(item.k, item.v);
+                        }
+                        resolve(map);
+                    };
+                });
+                
+                this.#cache = cache;
+                
+                // 迁移 localStorage 旧数据
+                await this.#migrateLegacy();
+                
+                this.mode = "idb";
+                console.log(`[PersistKV] IndexedDB 初始化成功，缓存 ${this.#cache.size} 条记录`);
+            } catch (e) {
+                console.warn("[PersistKV] IndexedDB 初始化失败，回退 localStorage:", e?.message || e);
                 this.degraded = true;
-                console.warn("[PersistKV] @capgo/capacitor-fast-sql 不可用，回退 localStorage");
-                return;
+                this.#cache = null;
+                this.#db = null;
             }
-            /* FastSQL.connect() 返回 SQLConnection 实例，后续操作在该实例上调用 */
-            this.#db = await fast.connect({ database: "quiztrainer" });
-            await this.#db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY NOT NULL, v TEXT NOT NULL)");
-            const res = await this.#db.execute("SELECT k, v FROM kv");
-            this.#cache = new Map((res?.rows || []).map(r => [String(r.k), String(r.v)]));
-            await this.#migrateLegacy();
-            this.mode = "sqlite";
-        } catch (e) {
-            console.warn("[PersistKV] SQLite 初始化失败，回退 localStorage:", e?.message || e);
-            this.degraded = true;
-            this.#cache = null;
-            this.#db = null;
-        }
+        })();
+        
+        return this.#initPromise;
     }
 
-    /* 旧数据迁移：quiz_/fsrs_ 前缀的 localStorage 键 → SQLite（单事务），成功后清空旧键。
-       标记键防重复扫描；迁移中途失败旧键未清，下次启动重试。 */
+    /* 旧数据迁移：quiz_/fsrs_ 前缀的 localStorage 键 → IndexedDB */
     static async #migrateLegacy() {
         if (this.#cache.has("kv_migrated")) return;
         const legacy = [];
@@ -2415,54 +2696,104 @@ class PersistKV {
                 if (k && /^(quiz_|fsrs_)/.test(k)) legacy.push([k, localStorage.getItem(k)]);
             }
         } catch { /* localStorage 不可读：跳过迁移 */ }
+        
         if (legacy.length) {
-            /* SQLConnection 实例方法：beginTransaction/commitTransaction/rollbackTransaction */
-            await this.#db.beginTransaction();
-            try {
-                for (const [k, v] of legacy) await this.#put(k, v ?? "");
-                await this.#db.commitTransaction();
-            } catch (e) {
-                await this.#db.rollbackTransaction().catch(() => { /* 回滚失败交由降级 */ });
-                throw e;
+            for (const [k, v] of legacy) {
+                await this.#put(k, v ?? "");
             }
-            for (const [k] of legacy) { try { localStorage.removeItem(k); } catch { /* ignore */ } }
+            for (const [k] of legacy) {
+                try { localStorage.removeItem(k); } catch { /* ignore */ }
+            }
             this.lastMigration = legacy.length;
+            console.log(`[PersistKV] 迁移 ${legacy.length} 条 localStorage 数据到 IndexedDB`);
         }
         await this.#put("kv_migrated", "1");
     }
 
     static async #put(k, v) {
-        await this.#db.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", [k, v]);
+        if (!this.#db) return;
+        await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
+            const tx = this.#db.transaction("kv", "readwrite");
+            const store = tx.objectStore("kv");
+            const request = store.put({ k, v });
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => resolve();
+        }));
         if (this.#cache) this.#cache.set(k, v);
+    }
+
+    static async #delete(k) {
+        if (!this.#db) return;
+        await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
+            const tx = this.#db.transaction("kv", "readwrite");
+            const store = tx.objectStore("kv");
+            const request = store.delete(k);
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => resolve();
+        }));
+        if (this.#cache) this.#cache.delete(k);
     }
 
     static #reportError(k, e) {
         if (typeof this.onAsyncPersistError === "function") this.onAsyncPersistError(k, e);
     }
-    static #enqueuePut(k, v) {
-        this.#queue = this.#queue.then(() => this.#put(k, v)).catch(e => this.#reportError(k, e));
-        return this.#queue;
-    }
-    static #enqueueRemove(k) {
-        this.#queue = this.#queue.then(() => this.#db.execute("DELETE FROM kv WHERE k = ?", [k])).catch(e => this.#reportError(k, e));
-        return this.#queue;
+
+    static #scheduleWrite() {
+        if (this.#writeScheduled) return;
+        this.#writeScheduled = true;
+        // 使用 microtask 批量写入
+        queueMicrotask(() => {
+            this.#writeScheduled = false;
+            const writes = this.#pendingWrites;
+            this.#pendingWrites = [];
+            for (const { type, k, v } of writes) {
+                if (type === "put") {
+                    this.#put(k, v).catch(e => this.#reportError(k, e));
+                } else if (type === "delete") {
+                    this.#delete(k).catch(e => this.#reportError(k, e));
+                }
+            }
+        });
     }
 
-    /* 同步读：sqlite 模式读预载缓存；local 模式直读 localStorage。
-       init 未完成的窗口期不会出现——App Entry 保证 init 先于任何存储读。 */
+    /* 同步读：idb 模式读预载缓存；local 模式直读 localStorage */
     static get(k) {
-        if (this.isSqlite()) return this.#cache?.has(k) ? this.#cache.get(k) : null;
+        if (this.isIDB()) return this.#cache?.has(k) ? this.#cache.get(k) : null;
         try { return localStorage.getItem(k); } catch { return null; }
     }
-    /* 同步写：local 模式保持旧语义（配额错误同步抛出，调用方照旧捕获上报）；
-       sqlite 模式更新缓存后异步写穿（失败经 onAsyncPersistError 上报，不阻塞 UI）。 */
+
+    /* 同步写：local 模式保持旧语义；
+       idb 模式更新缓存后异步写穿 */
     static set(k, v) {
-        if (this.isSqlite()) { this.#cache?.set(k, v); this.#enqueuePut(k, v); return; }
+        if (this.isIDB()) {
+            this.#cache?.set(k, v);
+            this.#pendingWrites.push({ type: "put", k, v });
+            this.#scheduleWrite();
+            return;
+        }
         localStorage.setItem(k, v);
     }
+
     static remove(k) {
-        if (this.isSqlite()) { this.#cache?.delete(k); this.#enqueueRemove(k); return; }
+        if (this.isIDB()) {
+            this.#cache?.delete(k);
+            this.#pendingWrites.push({ type: "delete", k });
+            this.#scheduleWrite();
+            return;
+        }
         try { localStorage.removeItem(k); } catch { /* ignore */ }
+    }
+    
+    /* 异步等待所有写操作完成（用于关键数据保存后） */
+    static async flush() {
+        if (this.isIDB() && this.#pendingWrites.length > 0) {
+            const writes = [...this.#pendingWrites];
+            for (const { type, k, v } of writes) {
+                if (type === "put") await this.#put(k, v);
+                else if (type === "delete") await this.#delete(k);
+            }
+            this.#pendingWrites = [];
+        }
     }
 }
 
@@ -2595,6 +2926,458 @@ class BankCache {
     static remove(id) {
         this.#drop(id);
         try { PersistKV.set(this.#INDEX, JSON.stringify(this.list().filter(b => b.id !== id))); } catch { /* ignore */ }
+    }
+}
+
+/* ===== BankStore — 题库 Filesystem 存储（替代 BankCache）=====
+   题库原文与图片存入 Capacitor Filesystem 私有目录，元数据与轻量索引存入 PersistKV（IndexedDB）。
+   - save(): 解析 → 分片写入 Filesystem（每 ~100 题一个分片）→ 元数据 + 搜索索引写入 PersistKV
+   - get(): 从 Filesystem 读取所有分片，重建完整题库（渐进重构，Phase 2 后按需加载）
+   - remove(): 删除 Filesystem 目录 + PersistKV 条目（级联）
+   - list(): 只读 PersistKV 元数据（名称/题数/时间），不读大题量数据
+   公共 API 与 BankCache 完全兼容，调用方无需改动。 */
+class BankStore {
+    static #INDEX = "quiz_bank_index";
+    static #RECENT_INDEX = "quiz_bank_recent";
+    static #RECENT_MAX = 5;
+    static #FRAGMENT_SIZE = 100; /* 每个分片最多包含的题目数 */
+
+    /* ---- 工具函数 ---- */
+    static #key(id) { return `quiz_bank_${id}`; }
+    static #idxKey(bankId) { return `quiz_bank_idx_${bankId}`; }
+    /* Filesystem 路径辅助 */
+    static #fs() { return CapacitorBridge.Filesystem; }
+    static #dir() { return CapacitorBridge.Directory; }
+    static #enc() { return CapacitorBridge.Encoding; }
+    static #bankDir(bankId) { return `quiztrainer_data/banks/${bankId}`; }
+    static #fragmentPath(bankId, fid) { return `${this.#bankDir(bankId)}/fragments/f${String(fid).padStart(4, "0")}.json`; }
+    static #manifestPath(bankId) { return `${this.#bankDir(bankId)}/manifest.json`; }
+
+    /* 确保 Filesystem 桥已就绪（非原生环境降级回 BankCache 兜底） */
+    static async #ready() {
+        await CapacitorBridge.ready;
+        return this.#fs() && CapacitorBridge.isNative();
+    }
+
+    /* ---- 公共 API（与 BankCache 兼容）---- */
+
+    /* 列表：只读元数据 */
+    static list() {
+        try {
+            const raw = PersistKV.get(this.#INDEX);
+            const arr = raw ? JSON.parse(raw) : [];
+            return Array.isArray(arr) ? arr : [];
+        } catch { return []; }
+    }
+
+    /* 获取完整题库（兼容旧 API：返回 { id, name, importedAt, count, questions }） */
+    static async get(id) {
+        if (!(await this.#ready())) return BankCache.get(id); /* 非原生降级回 BankCache */
+        try {
+            const manifestRaw = await this.#fs().readFile({
+                path: this.#manifestPath(id),
+                directory: this.#dir().Data,
+                encoding: this.#enc().UTF8,
+            });
+            const manifest = JSON.parse(/** @type {string} */ (manifestRaw.data));
+            const allQuestions = [];
+            for (let fi = 0; fi < manifest.fragmentCount; fi++) {
+                const fragRaw = await this.#fs().readFile({
+                    path: this.#fragmentPath(id, fi),
+                    directory: this.#dir().Data,
+                    encoding: this.#enc().UTF8,
+                });
+                const frag = JSON.parse(/** @type {string} */ (fragRaw.data));
+                allQuestions.push(...frag.questions);
+            }
+            return {
+                ...manifest,
+                questions: allQuestions,
+            };
+        } catch {
+            /* 文件缺失：尝试 BankCache 兜底，两者都无则返回 null */
+            return BankCache.get(id);
+        }
+    }
+
+    /* 保存题库（解析结果 → Filesystem 分片 + PersistKV 元数据） */
+    static async save(bank) {
+        if (!(await this.#ready())) return BankCache.save(bank); /* 非原生降级回 BankCache */
+        try {
+            /* 1. 生成分片 */
+            const questions = bank.questions;
+            const fragmentCount = Math.ceil(questions.length / this.#FRAGMENT_SIZE);
+            const fragments = [];
+            for (let fi = 0; fi < fragmentCount; fi++) {
+                const slice = questions.slice(fi * this.#FRAGMENT_SIZE, (fi + 1) * this.#FRAGMENT_SIZE);
+                fragments.push({ fragmentId: fi, questionCount: slice.length, questions: slice });
+            }
+
+            /* 2. 写入 Filesystem */
+            const dirPath = this.#bankDir(bank.id);
+            await this.#fs().mkdir({ path: dirPath, directory: this.#dir().Data, recursive: true });
+            await this.#fs().mkdir({ path: `${dirPath}/fragments`, directory: this.#dir().Data, recursive: true });
+
+            for (const frag of fragments) {
+                await this.#fs().writeFile({
+                    path: this.#fragmentPath(bank.id, frag.fragmentId),
+                    data: JSON.stringify(frag),
+                    directory: this.#dir().Data,
+                    encoding: this.#enc().UTF8,
+                });
+            }
+
+            /* 3. 写 manifest */
+            await this.#fs().writeFile({
+                path: this.#manifestPath(bank.id),
+                data: JSON.stringify({
+                    id: bank.id, name: bank.name, importedAt: bank.importedAt,
+                    questionCount: questions.length, fragmentCount,
+                }),
+                directory: this.#dir().Data,
+                encoding: this.#enc().UTF8,
+            });
+
+            /* 4. 生成搜索索引 */
+            const indexEntries = questions.map((q, i) => ({
+                qid: i,
+                title: (q.text || "").slice(0, 120),
+                snippet: (q.explanation || q.text || "").slice(0, 200),
+                tags: [],
+                fragmentId: Math.floor(i / this.#FRAGMENT_SIZE),
+            }));
+            PersistKV.set(this.#idxKey(bank.id), JSON.stringify(indexEntries));
+
+            /* 5. 写 PersistKV 元数据 */
+            const meta = { id: bank.id, name: bank.name, importedAt: bank.importedAt, count: questions.length, fragmentCount };
+            const list = this.list().filter(b => b.id !== bank.id);
+            PersistKV.set(this.#INDEX, JSON.stringify([meta, ...list]));
+            /* 记录最近使用 */
+            this.#recordRecent(bank.id);
+            return { ok: true, evicted: [] };
+        } catch (e) {
+            console.warn("[BankStore] Filesystem save failed, fallback BankCache:", e?.message || e);
+            /* Filesystem 写入失败 → 降级回 BankCache（PersistKV 直存） */
+            return BankCache.save(bank);
+        }
+    }
+
+    /* 删除题库（级联：Filesystem 目录 + PersistKV 条目） */
+    static async remove(id) {
+        try {
+            if (await this.#ready()) {
+                await this.#fs().rmdir({
+                    path: this.#bankDir(id),
+                    directory: this.#dir().Data,
+                    recursive: true,
+                }).catch(() => { /* 目录不存在忽略 */ });
+            }
+        } catch { /* 非原生环境：无 Filesystem 目录需要清理 */ }
+        /* 清除 PersistKV 条目 */
+        PersistKV.remove(this.#key(id));
+        PersistKV.remove(this.#idxKey(id));
+        try {
+            PersistKV.set(this.#INDEX, JSON.stringify(this.list().filter(b => b.id !== id)));
+        } catch { /* ignore */ }
+        /* 释放 Web 内存图片与 URL 缓存 */
+        for (const [k, url] of this.#memImages) {
+            if (k.startsWith(`${id}/`)) { try { URL.revokeObjectURL(url); } catch { /* ignore */ } this.#memImages.delete(k); }
+        }
+        for (const k of [...this.#urlCache.keys()]) if (k.startsWith(`${id}/`)) this.#urlCache.delete(k);
+        this.#imgIndexCache.delete(id);
+        /* 同步清理 BankCache 冗余 */
+        BankCache.remove(id);
+    }
+
+    /* ---- 图片存储与加载 ----
+       原图与缩略图为独立文件（绝不进 IndexedDB / 不转 base64 持久化）：
+         banks/{id}/images/{imgId}          原图（保留原扩展名）
+         banks/{id}/images/thumb_{imgId}    导入时生成的缩略图（webp/png/jpeg）
+         banks/{id}/images/index.json       imgId → { mime, thumbExt, w, h } 映射
+       Web/非原生环境降级：object URL 存内存（会话内有效），缩略图省略。 */
+    static #memImages = new Map();   /* "bankId/imgId" → objectURL（Web 降级，会话级） */
+    static #urlCache = new Map();    /* "bankId/imgId/t|o" → 已解析 URL（blob 必须缓存复用，避免重复转码） */
+    static #imgIndexCache = new Map(); /* bankId → 映射表对象 */
+    static #THUMB_MAX = 320;         /* 缩略图最长边（px） */
+    static #MIME = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp", ".svg": "image/svg+xml" };
+    static #mimeOf(imgId) { return this.#MIME[(imgId.match(/\.[a-z0-9]+$/i) || [""])[0].toLowerCase()] || "application/octet-stream"; }
+    static #imgDir(bankId) { return `${this.#bankDir(bankId)}/images`; }
+
+    static #fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+            const fr = new FileReader();
+            fr.onload = () => resolve(String(fr.result).split(",", 2)[1] || "");
+            fr.onerror = () => reject(fr.error || new Error("读取图片失败"));
+            fr.readAsDataURL(file);
+        });
+    }
+
+    /* base64 → 解码为 <img> → canvas 缩放 → 缩略图 base64。失败返回 null（只存原图，列表回退原图）。 */
+    static async #makeThumb(b64, mime) {
+        try {
+            const img = document.createElement("img");
+            img.src = `data:${mime};base64,${b64}`;
+            await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error("decode")); });
+            const nw = img.naturalWidth, nh = img.naturalHeight;
+            if (!nw || !nh) return null;
+            const scale = Math.min(1, this.#THUMB_MAX / Math.max(nw, nh));
+            const cw = Math.max(1, Math.round(nw * scale)), ch = Math.max(1, Math.round(nh * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = cw; canvas.height = ch;
+            canvas.getContext("2d").drawImage(img, 0, 0, cw, ch);
+            /* 首选 webp（体积小）；编码器不支持时 toDataURL 会回落 png，按实际前缀判定 */
+            let url = canvas.toDataURL("image/webp", 0.75);
+            let thumbMime = "image/webp", thumbExt = ".webp";
+            if (!url.startsWith("data:image/webp")) { url = canvas.toDataURL("image/png"); thumbMime = "image/png"; thumbExt = ".png"; }
+            return { b64: url.split(",", 2)[1] || "", mime: thumbMime, ext: thumbExt, w: nw, h: nh };
+        } catch { return null; }
+    }
+
+    /* 批量保存图片（导入管线调用）。jobs: [{ imgId, file }]；onProgress(done,total) 用于状态条。
+       每张之间让出事件循环（setTimeout 0），数千图片不卡死主线程；单张失败跳过不中断。 */
+    static async saveImages(bankId, jobs, onProgress = null) {
+        if (!jobs.length) return { saved: 0, failed: 0 };
+        /* Web/非原生：object URL 存内存（Blob 由浏览器管理，会话内可用） */
+        if (!(await this.#ready())) {
+            for (const { imgId, file } of jobs) {
+                try { this.#memImages.set(`${bankId}/${imgId}`, URL.createObjectURL(file)); } catch { /* ignore */ }
+            }
+            onProgress?.(jobs.length, jobs.length);
+            return { saved: jobs.length, failed: 0 };
+        }
+        const dir = this.#imgDir(bankId);
+        await this.#fs().mkdir({ path: dir, directory: this.#dir().Data, recursive: true }).catch(() => { /* 已存在 */ });
+        /* 已有映射（同 id 重复导入）：合并写回 */
+        const mapping = (await this.#readImgIndex(bankId)) || {};
+        let saved = 0, failed = 0;
+        for (let i = 0; i < jobs.length; i++) {
+            const { imgId, file } = jobs[i];
+            try {
+                const b64 = await this.#fileToBase64(file);
+                const mime = this.#mimeOf(imgId);
+                await this.#fs().writeFile({ path: `${dir}/${imgId}`, data: b64, directory: this.#dir().Data });
+                const thumb = await this.#makeThumb(b64, mime);
+                const entry = { mime };
+                if (thumb) {
+                    await this.#fs().writeFile({ path: `${dir}/thumb_${imgId}${thumb.ext}`, data: thumb.b64, directory: this.#dir().Data });
+                    entry.thumbExt = thumb.ext; entry.thumbMime = thumb.mime; entry.w = thumb.w; entry.h = thumb.h;
+                }
+                mapping[imgId] = entry;
+                saved++;
+            } catch (e) {
+                failed++;
+                console.warn(`[BankStore] 图片保存失败 ${imgId}:`, e?.message || e);
+            }
+            onProgress?.(i + 1, jobs.length);
+            await new Promise(r => setTimeout(r, 0)); /* 让出主线程：进度可刷新、UI 不冻结 */
+        }
+        await this.#fs().writeFile({
+            path: `${dir}/index.json`, data: JSON.stringify(mapping),
+            directory: this.#dir().Data, encoding: this.#enc().UTF8,
+        }).catch(() => { /* 映射写失败：下次导入重建；imageUrl 对缺映射按默认 mime 兜底 */ });
+        this.#imgIndexCache.set(bankId, mapping);
+        return { saved, failed };
+    }
+
+    static async #readImgIndex(bankId) {
+        if (this.#imgIndexCache.has(bankId)) return this.#imgIndexCache.get(bankId);
+        try {
+            const raw = await this.#fs().readFile({
+                path: `${this.#imgDir(bankId)}/index.json`,
+                directory: this.#dir().Data, encoding: this.#enc().UTF8,
+            });
+            const mapping = JSON.parse(/** @type {string} */ (raw.data));
+            this.#imgIndexCache.set(bankId, mapping);
+            return mapping;
+        } catch { return null; }
+    }
+
+    /* 图片 URL 解析（唯一入口）：优先 convertFileSrc（原生本地 scheme，零拷贝零转码），
+       失败回退 Filesystem.readFile → Blob URL（实测无 INTERNET 权限也可用：两条路径都是本地）。
+       Blob URL 全部走 #urlCache 复用——大图不批量转 Blob、不重复转。 */
+    static async imageUrl(bankId, imgId, { thumb = false } = {}) {
+        const key = `${bankId}/${imgId}/${thumb ? "t" : "o"}`;
+        if (this.#urlCache.has(key)) return this.#urlCache.get(key);
+        /* Web 降级：内存 object URL（thumb 请求也回原图） */
+        const mem = this.#memImages.get(`${bankId}/${imgId}`);
+        if (mem) { this.#urlCache.set(key, mem); return mem; }
+        if (!(await this.#ready())) return null;
+        let path = `${this.#imgDir(bankId)}/${imgId}`;
+        let mime = this.#mimeOf(imgId);
+        if (thumb) {
+            const mapping = await this.#readImgIndex(bankId);
+            const entry = mapping?.[imgId];
+            if (entry?.thumbExt) { path = `${this.#imgDir(bankId)}/thumb_${imgId}${entry.thumbExt}`; mime = entry.thumbMime || "image/webp"; }
+            else if (mapping && !entry) return null; /* 映射存在但没有这张图 */
+        }
+        let url = null;
+        /* ① convertFileSrc：Android https://localhost/_capacitor_file_/…（CSP img-src 'self' 覆盖） */
+        try {
+            const cfs = CapacitorBridge.convertFileSrc;
+            if (typeof cfs === "function") {
+                const { uri } = await this.#fs().getUri({ path, directory: this.#dir().Data });
+                url = cfs(uri);
+            }
+        } catch { url = null; }
+        /* ② Blob URL fallback（convertFileSrc 不可用 / getUri 失败） */
+        if (!url) {
+            try {
+                const raw = await this.#fs().readFile({ path, directory: this.#dir().Data });
+                const bin = atob(/** @type {string} */ (raw.data));
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+            } catch { return null; }
+        }
+        this.#urlCache.set(key, url);
+        return url;
+    }
+
+    /* 获取最近使用的题库 ID 列表 */
+    static getRecentIds() { return BankCache.getRecentIds(); }
+
+    /* 记录最近使用 */
+    static #recordRecent(id) {
+        try {
+            const raw = PersistKV.get(this.#RECENT_INDEX);
+            const recent = raw ? JSON.parse(raw) : [];
+            const filtered = recent.filter(x => x !== id);
+            filtered.unshift(id);
+            PersistKV.set(this.#RECENT_INDEX, JSON.stringify(filtered.slice(0, this.#RECENT_MAX)));
+        } catch { /* ignore */ }
+    }
+
+    /* ---- 搜索 API（供阶段 3 Worker 使用）---- */
+
+    /* 获取某个题库的搜索索引 */
+    static getSearchIndex(bankId) {
+        try {
+            const raw = PersistKV.get(this.#idxKey(bankId));
+            return raw ? JSON.parse(raw) : null;
+        } catch { return null; }
+    }
+
+    /* 按需加载单个分片 */
+    static async loadFragment(bankId, fragmentId) {
+        if (!(await this.#ready())) return null;
+        try {
+            const raw = await this.#fs().readFile({
+                path: this.#fragmentPath(bankId, fragmentId),
+                directory: this.#dir().Data,
+                encoding: this.#enc().UTF8,
+            });
+            return JSON.parse(/** @type {string} */ (raw.data));
+        } catch { return null; }
+    }
+
+    /* 读取 manifest */
+    static async getManifest(bankId) {
+        if (!(await this.#ready())) return null;
+        try {
+            const raw = await this.#fs().readFile({
+                path: this.#manifestPath(bankId),
+                directory: this.#dir().Data,
+                encoding: this.#enc().UTF8,
+            });
+            return JSON.parse(/** @type {string} */ (raw.data));
+        } catch { return null; }
+    }
+}
+
+/* ===== QuestionSearch — 客户端内联题库搜索（单题定位）=====
+   对当前会话中的 #questions 数组执行文本搜索，返回匹配题目索引列表。
+   支持：关键词匹配（title + options + answer + explanation）、高亮模式、逐条定位。
+   
+   用法：
+     const results = QuestionSearch.search(questions, query); // → {matches: [{qid, score}], total}
+     QuestionSearch.highlight(container, query);             // 高亮匹配文本
+     QuestionSearch.scrollToMatch(idx);                      // 滚动到高亮 */
+class QuestionSearch {
+    static #originalTexts = new Map();
+
+    /* 搜索：遍历 questions 数组，对每道题提取可搜索文本后匹配
+       返回 { matches: [{ qid, score }], count } */
+    static search(questions, query) {
+        if (!query || !questions?.length) return { matches: [], count: 0 };
+        const q = query.trim().toLowerCase();
+        if (!q.length) return { matches: [], count: 0 };
+
+        const matches = [];
+        for (let i = 0; i < questions.length; i++) {
+            const question = questions[i];
+            if (!question) continue;
+            
+            let score = 0;
+            const searchText = [
+                question.text || "",
+                ...(question.options || []).map(o => o?.text || ""),
+                question.answer || "",
+                question.explanation || ""
+            ].join(" ").toLowerCase();
+            
+            // 精确匹配题干开头权重最高
+            if (searchText.startsWith(q)) score += 50;
+            else if (searchText.includes(q)) score += 20;
+            
+            // 关键词分词匹配
+            const words = q.split(/\s+/).filter(w => w.length > 1);
+            for (const word of words) {
+                if (searchText.includes(word)) score += 5;
+            }
+            
+            if (score > 0) matches.push({ qid: i, score });
+        }
+        
+        matches.sort((a, b) => b.score - a.score);
+        return { matches, count: matches.length };
+    }
+
+    /* 高亮：在给定容器内标记搜索关键词
+       为避免破坏 HTML 结构，使用 span[data-search-highlight] 包裹 */
+    static highlight(container, query) {
+        this.removeHighlight(container);
+        if (!query || !container) return;
+        
+        // 简单的正则替换来高亮文本（不解析 HTML）
+        const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`(${escaped})`, 'gi');
+        
+        // 只在文本节点上操作，避免破坏 HTML
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        
+        for (const node of nodes) {
+            if (regex.test(node.textContent)) {
+                const span = document.createElement('span');
+                span.innerHTML = node.textContent.replace(regex, '<mark class="search-highlight">$1</mark>');
+                node.parentNode.replaceChild(span, node);
+                this.#originalTexts.set(span, node.textContent);
+            }
+            regex.lastIndex = 0; // 重置正则状态
+        }
+    }
+
+    /* 移除高亮 */
+    static removeHighlight(container) {
+        if (!container) return;
+        // 恢复原始文本
+        for (const mark of container.querySelectorAll('mark.search-highlight')) {
+            const text = mark.textContent;
+            mark.replaceWith(document.createTextNode(text));
+        }
+        this.#originalTexts.clear();
+    }
+
+    /* 平滑滚动到指定元素 */
+    static scrollToElement(element, options = {}) {
+        if (!element) return;
+        element.scrollIntoView({ behavior: 'smooth', block: 'center', ...options });
+    }
+
+    /* 清理资源 */
+    static dispose() {
+        this.#originalTexts.clear();
     }
 }
 
@@ -3083,6 +3866,90 @@ var FsrsStore = class FsrsStore {
 };
 /* ===== End FSRS Engine ===== */
 
+/* ===== NoteStore — 收藏（标记）与笔记持久化（阶段 4）=====
+   存储位置：PersistKV → IndexedDB（键 quiz_notes_v1，以 quiz_ 前缀参与旧数据迁移）。
+   设计约束：
+     - 只存轻量结构化数据（题干键 → { marked, note, updatedAt }），绝不写入大文本原文或图片 base64；
+     - 键与 FsrsStore 一致（题干全文），使同一道题跨题库/跨会话可定位；
+     - 单条笔记长度上限 NOTE_MAX，超限截断（避免 IndexedDB 单值膨胀）；
+     - 与 FSRS 卡表一样不做孤儿清理：换题库/改题干后旧键保留（用户数据不可静默丢弃），
+       导出备份时一并带走，删除题库时同样保留（笔记属于用户，不属于题库文件）。 */
+var NoteStore = (function() {
+    /* 内部类：所有方法都是 static，通过立即执行函数包裹形成闭包模块 */
+    class Store {
+        static KEY = "quiz_notes_v1";
+        static NOTE_MAX = 2000;
+        static #cache = null;
+
+        static load() {
+            if (this.#cache) return this.#cache;
+            try { const raw = PersistKV.get(this.KEY); this.#cache = raw ? JSON.parse(raw) : {}; }
+            catch { this.#cache = {}; }
+            return this.#cache;
+        }
+        /* 落盘失败回滚内存态（与 FsrsStore.save 同一契约） */
+        static save(map) {
+            const prev = this.#cache;
+            try {
+                PersistKV.set(this.KEY, JSON.stringify(map));
+                this.#cache = map;
+                return true;
+            } catch (e) {
+                this.#cache = prev;
+                if (typeof StorageAdapter.onPersistError === "function") StorageAdapter.onPersistError(this.KEY, e);
+                return false;
+            }
+        }
+        /* 读取一题的用户状态：{ marked, note }（无记录返回默认值） */
+        static get(text) {
+            const rec = this.load()[text];
+            return { marked: !!rec?.marked, note: rec?.note || "", updatedAt: rec?.updatedAt || 0 };
+        }
+        /* 写入（部分字段更新）。空笔记 + 未收藏 → 删除该键，保持表精简。
+           返回是否落盘成功；调用方据此回滚 UI 状态。 */
+        static patch(text, patch) {
+            if (!text) return false;
+            const map = { ...this.load() };
+            const cur = map[text] || { marked: false, note: "" };
+            const next = {
+                marked: patch.marked !== undefined ? !!patch.marked : cur.marked,
+                note: patch.note !== undefined ? String(patch.note).slice(0, this.NOTE_MAX) : (cur.note || ""),
+                updatedAt: Date.now(),
+            };
+            if (!next.marked && !next.note) delete map[text];
+            else map[text] = next;
+            return this.save(map);
+        }
+        /* 收藏列表（供「我的收藏」视图与导出） */
+        static markedList() {
+            const out = [];
+            for (const [text, rec] of Object.entries(this.load())) if (rec?.marked) out.push({ text, updatedAt: rec.updatedAt || 0 });
+            return out.sort((a, b) => b.updatedAt - a.updatedAt);
+        }
+        /* 有笔记的列表 */
+        static noteList() {
+            const out = [];
+            for (const [text, rec] of Object.entries(this.load())) if (rec?.note) out.push({ text, note: rec.note, updatedAt: rec.updatedAt || 0 });
+            return out.sort((a, b) => b.updatedAt - a.updatedAt);
+        }
+        static count() { return Object.keys(this.load()).length; }
+        static stats() {
+            let marked = 0, noted = 0;
+            for (const rec of Object.values(this.load())) { if (rec?.marked) marked++; if (rec?.note) noted++; }
+            return { total: this.count(), marked, noted };
+        }
+        /* 按题干批量查询当前题库命中的记录数（用于题库列表展示） */
+        static matchCount(texts) {
+            const map = this.load();
+            let n = 0;
+            for (const t of texts) if (map[t]?.marked || map[t]?.note) n++;
+            return n;
+        }
+        static clear() { return this.save({}); }
+    }
+    return Store;
+})();
+
 /* ===== Question Parser ===== */
 class QuestionParser {
     errors = [];
@@ -3236,13 +4103,16 @@ class QuestionParser {
         for (const q of groupQueue) this.errors.push({ file: fileName, line: q.text.slice(0, 30), reason: "缺少答案" });
         return questions;
     }
-    async loadFiles(files) {
+    /* rewriteText（可选）：解析前对原始文本做改写（图片相对路径 → quizimg:// 内部映射）。
+       签名 (text, file) → string；抛错则该文件按读取失败处理，不影响其它文件。 */
+    async loadFiles(files, rewriteText = null) {
         this.errors = [];
         const perFile = []; /* 按文件分组：多文件导入时缓存逐文件拆分（不合并成一份） */
         const all = [];
         for (const file of files) {
             try {
-                const text = await readFileText(file);
+                let text = await readFileText(file);
+                if (typeof rewriteText === "function") text = rewriteText(text, file);
                 const qs = this.parseMarkdown(text, file.name);
                 if (!qs.length) this.errors.push({ file: file.name, error: "无有效题目" });
                 else { perFile.push({ file, questions: qs }); all.push(...qs); }
@@ -3307,6 +4177,7 @@ class OptionRenderer {
         if (q.type === "multiple" && !state.submitted) html += `<div class="multi-submit-bar"><button id="multiSubmitBtn" class="btn btn-sm" ${state.selections.length ? "" : "disabled"} aria-label="提交多选题答案">提交答案</button></div>`;
         this.#container.innerHTML = html;
         renderMath(this.#container);
+        resolveQuizImages(this.#container);
         /* <button> 原生支持 Enter/Space 激活与键盘焦点；此处只需监听 click */
         this.#container.querySelectorAll(".option:not(.disabled)").forEach(el => { el.addEventListener("click", () => this.#bus.emit("option:clicked", { key: el.dataset.key, isMulti: q.type === "multiple" })); });
         const mb = this.#container.querySelector("#multiSubmitBtn"); if (mb) mb.addEventListener("click", () => this.#bus.emit("multi:submit"));
@@ -3776,6 +4647,8 @@ class QuizController {
     /* 分钟级学习步的「到点入队」定时器（key = 题干全文）：评分后延迟到 dueAt 才把副本追加到队尾，
        避免「下次复习：x 分钟后」的题未到点就出现在待答区。换题库 / 重新开始 / 完成练习 / 导入备份时清空 */
     #fsrsRequeueTimers = new Map();
+    /* 笔记编辑目标（{ idx, text }）：打开笔记对话框时指向当前题，保存/切题后清空 */
+    #noteTarget = null;
     /* FSRS 生效条件：总开关开启 + 刷题模式（考试模式不受影响） */
     get #fsrsActive() { return this.#settings.fsrsEnabled && this.#mode === "practice"; }
     get #shuffleOptions() { return this.#settings.shuffleOptions === true; }
@@ -3856,6 +4729,10 @@ class QuizController {
             questionContainer: $("questionContainer"), feedback: $("answerFeedback"),
             prevBtn: $("prevBtn"), nextBtn: $("nextBtn"), markBtn: $("markBtn"),
             masterBtn: $("masterBtn"),
+            /* 题目笔记（阶段 4）*/
+            noteBtn: $("noteBtn"), noteDialog: $("noteDialog"), noteText: $("noteText"),
+            noteQuestion: $("noteQuestion"), noteDialogClose: $("noteDialogClose"),
+            noteSaveBtn: $("noteSaveBtn"), noteCancelBtn: $("noteCancelBtn"),
             restartBtn: $("restartBtn"), reviewBtn: $("reviewBtn"),
             wrongContainer: $("wrongContainer"), exportBtn: $("exportBtn"),
             exportPanel: $("exportPanel"), exportLinks: $("exportLinks"),
@@ -3878,6 +4755,9 @@ class QuizController {
             navFab: $("navFab"), navOverlay: $("navOverlay"),
             navOverlayClose: $("navOverlayClose"), navSubmitBtn: $("navSubmitBtn"),
             questionNav: $("questionNav"),
+            /* 题目搜索（阶段 3）*/
+            quizSearchBar: $("quizSearchBar"), quizSearchInput: $("quizSearchInput"),
+            quizSearchClear: $("quizSearchClear"), quizSearchResult: $("quizSearchResult"),
         };
     }
 
@@ -3934,6 +4814,15 @@ class QuizController {
         this.#els.clipboardImportCancel?.addEventListener("click", () => this.#els.importFsrsDialog?.close());
         this.#els.prevBtn.addEventListener("click", () => this.#navigate(-1));
         this.#els.nextBtn.addEventListener("click", () => this.#navigate(1));
+        /* 题目笔记（阶段 4）*/
+        this.#els.noteBtn?.addEventListener("click", () => this.#openNoteEditor());
+        this.#els.noteDialogClose?.addEventListener("click", () => this.#closeNoteEditor());
+        this.#els.noteCancelBtn?.addEventListener("click", () => this.#closeNoteEditor());
+        this.#els.noteSaveBtn?.addEventListener("click", () => this.#saveNote());
+        this.#els.noteDialog?.addEventListener("click", e => { if (e.target === this.#els.noteDialog) this.#closeNoteEditor(); });
+        /* 题目搜索（阶段 3）*/
+        this.#els.quizSearchInput?.addEventListener("input", () => this.#onQuizSearch());
+        this.#els.quizSearchClear?.addEventListener("click", () => this.#clearQuizSearch());
         this.#els.markBtn.addEventListener("click", () => this.#toggleMark());
         this.#els.masterBtn?.addEventListener("click", () => this.#toggleMaster());
         this.#els.navSubmitBtn?.addEventListener("click", () => this.#finish());
@@ -4026,9 +4915,9 @@ class QuizController {
         // 缓存题库列表：加载 / 删除（事件委托，条目由 #renderBankCache 动态生成）
         this.#els.bankCacheList?.addEventListener("click", e => {
             const loadBtn = e.target.closest("[data-bank-load]");
-            if (loadBtn) { this.#loadCachedBank(loadBtn.dataset.bankLoad); return; }
+            if (loadBtn) { this.#loadCachedBank(loadBtn.dataset.bankLoad).catch(() => {}); return; }
             const delBtn = e.target.closest("[data-bank-del]");
-            if (delBtn) this.#removeCachedBank(delBtn.dataset.bankDel);
+            if (delBtn) this.#removeCachedBank(delBtn.dataset.bankDel).catch(() => {});
         });
         // 缓存题库批量选择：复选框勾选 → 更新行选中态与批量操作条
         this.#els.bankCacheList?.addEventListener("change", e => {
@@ -4346,20 +5235,51 @@ class QuizController {
 
     /* 文件导入：解析 → 缓存 → 应用。全程 try/catch + 超时兜底（readFileText），
        保证“正在解析题库…”不会永久停留（Nielsen 系统状态可见）。 */
+    /* 文件导入：分流（题库/配图）→ 解析（同时重写图片引用为 quizimg:// 内部映射）
+       → 图片写 Filesystem（原图 + 缩略图，带进度）→ 缓存题目 → 应用。
+       全程 try/catch + 状态条，保证「正在解析题库…」不会永久停留（Nielsen 系统状态可见）。
+       配图不进 IndexedDB：只有 Filesystem 文件与轻量索引（BankStore）。 */
     async #load(files = null) {
         this.#timer.stop(); this.#timer.reset();
-        let fl = files ? Array.from(files) : Array.from(this.#els.fileInput.files || []);
-        if (!fl.length) { this.#bus.emit("toast:show", { message: "请选择文件", isError: true }); return; }
+        const raw = files ? Array.from(files) : Array.from(this.#els.fileInput.files || []);
+        if (!raw.length) { this.#bus.emit("toast:show", { message: "请选择文件", isError: true }); return; }
         /* 多文件/文件夹：按路径去重（同一文件不重复导入）并自然排序，章节顺序稳定 */
-        fl = prepareBankFiles(fl);
+        const { bankFiles, imageFiles } = splitBankInputs(raw);
+        if (!bankFiles.length) {
+            this.#bus.emit("toast:show", { message: "没有题库文件（.md / .markdown / .txt）", isError: true });
+            return;
+        }
         // System state visible (Nielsen): mark busy during async parse + skeleton.
         this.#els.fileDropZone?.setAttribute("aria-busy", "true");
         this.#els.fileStatus.setAttribute("aria-busy", "true");
-        this.#els.fileStatus.innerText = fl.length > 1 ? `正在解析题库…（${fl.length} 个文件）` : "正在解析题库…";
+        const imgNote = imageFiles.length ? ` + ${imageFiles.length} 张配图` : "";
+        this.#els.fileStatus.innerText = bankFiles.length > 1
+            ? `正在解析题库…（${bankFiles.length} 个文件${imgNote}）`
+            : `正在解析题库…${imgNote}`;
         // Show skeleton if quiz area is already visible (reload scenario).
         if (!this.#els.quizSection.classList.contains("hidden")) this.#showSkeleton();
         try {
-            const { questions, perFile, errors } = await this.#parser.loadFiles(fl);
+            /* 每个 md 文件一份缓存 → 各自一个 bankId；必须在解析前定下来，
+               图片引用重写（quizimg://bankId/imgId）才能与后续存储目录一致 */
+            const bankIdOf = new Map();
+            for (const f of bankFiles) bankIdOf.set(bankPath(f), genBankId());
+            /* 配图路径表：键为规范化小写路径（bankPath 同口径），值按引用解析命中 */
+            const imageByPath = new Map();
+            for (const img of imageFiles) imageByPath.set(normalizeRelPath(bankPath(img)).toLowerCase(), img);
+            /* 解析期间收集每个 bank 实际引用到的图片（去重，避免同一图被多题重复写） */
+            const jobsByBank = new Map();
+            const rewriteText = (text, file) => {
+                if (!imageByPath.size) return text;
+                const p = bankPath(file);
+                const { text: out, used } = rewriteImageRefs(text, p, imageByPath, bankIdOf.get(p));
+                if (used.length) {
+                    let m = jobsByBank.get(bankIdOf.get(p));
+                    if (!m) { m = new Map(); jobsByBank.set(bankIdOf.get(p), m); }
+                    for (const u of used) if (!m.has(u.imgId)) m.set(u.imgId, u.file);
+                }
+                return out;
+            };
+            const { questions, perFile, errors } = await this.#parser.loadFiles(bankFiles, rewriteText);
             /* 错误信息独立保留，后续成功/过滤提示拼接追加，避免被覆盖。
                多文件导入错误可能很多：只列前 5 条 + 总数，避免状态区被刷屏 */
             const errMsg = errors.length
@@ -4370,11 +5290,15 @@ class QuizController {
                 this.#bus.emit("toast:show", { message: "无有效题目", isError: true });
                 return;
             }
+            /* 图片写盘（原图 + 缩略图）：带进度、逐张让出主线程；单张失败不阻断导入 */
+            const imgNote2 = await this.#saveBankImages(jobsByBank);
             /* 解析成功后按文件拆分缓存（每个文件一份加载项），下次可单独加载；
-               单文件时保持原语义。失败/无题目的文件不生成缓存条目 */
-            const cachedNote = (() => {
+               单文件时保持原语义。失败/无题目的文件不生成缓存条目。
+               id 用解析前生成的那个——图片映射已按它写进题干/解析文本 */
+            const cachedNote = (async () => {
                 if (!perFile.length) return "";
-                const { okCount, total, evicted } = this.#saveToBankCache(perFile.map(({ file, questions }) => ({
+                const { okCount, total, evicted } = await this.#saveToBankCache(perFile.map(({ file, questions }) => ({
+                    id: bankIdOf.get(bankPath(file)),
                     name: bankPath(file).split("/").pop() || file.name, questions,
                 })));
                 const parts = [];
@@ -4383,7 +5307,7 @@ class QuizController {
                 if (evicted.length) parts.push(`为腾出空间已移除最旧的 ${evicted.length} 份缓存（最早：「${evicted[0]}」）`);
                 return parts.length ? `，${parts.join("；")}` : "";
             })();
-            this.#applyQuestions(questions, `成功加载 ${questions.length} 题${subjectiveNote(questions)}${cachedNote}${errMsg ? `；${errMsg}` : ""}`);
+            this.#applyQuestions(questions, `成功加载 ${questions.length} 题${subjectiveNote(questions)}${imgNote2}${await cachedNote}${errMsg ? `；${errMsg}` : ""}`);
         } catch (e) {
             this.#els.fileStatus.innerText = `加载失败：${e?.message || e}`;
             /* 清除失败时残留的骨架屏：恢复上一份题库的渲染 */
@@ -4396,6 +5320,24 @@ class QuizController {
             this.#els.fileInput.value = "";
             if (this.#els.folderInput) this.#els.folderInput.value = "";
         }
+    }
+
+    /* 逐题库写入被引用到的图片：进度实时回显，返回给状态摘要的一句话。
+       失败只提示不中断（题目文本仍可用，图片位显示「图片未导入」占位）。 */
+    async #saveBankImages(jobsByBank) {
+        const entries = [...jobsByBank.entries()];
+        const total = entries.reduce((n, [, m]) => n + m.size, 0);
+        if (!total) return "";
+        let done = 0, failed = 0;
+        for (const [bankId, jobMap] of entries) {
+            const jobs = [...jobMap.entries()].map(([imgId, file]) => ({ imgId, file }));
+            const res = await BankStore.saveImages(bankId, jobs, (d, t) => {
+                /* 单题库内进度折算到全局，避免多文件导入时进度条来回跳 */
+                this.#els.fileStatus.innerText = `正在保存配图…（${done + d}/${total}）`;
+            });
+            done += jobs.length; failed += res.failed;
+        }
+        return `，已存 ${total - failed} 张配图${failed ? `（${failed} 张失败）` : ""}`;
     }
 
     /* 应用题库（文件导入与缓存加载共用）：过滤已掌握 → 重建状态 → 收起答题区 → 显示模式选择 */
@@ -4413,6 +5355,7 @@ class QuizController {
         }
         this.#questions = filtered;
         this.#quizState = new QuizState(filtered);
+        this.#hydrateUserState();
         this.#currentIdx = 0;
         this.#computeMasteredSet();
         /* 清空本会话派生缓存（原始卡快照 / 选项顺序）：换题库必须重置 */
@@ -4426,18 +5369,17 @@ class QuizController {
         this.#selectMode("practice");
     }
 
-    /* 缓存解析结果；配额不足时仅提示，不影响本次使用。
-       banks: [{ name, questions }]，多文件导入逐文件各存一份。
-       空间不足会自动淘汰最旧的缓存；淘汰与写入失败不弹 toast
-       （会覆盖导入前刚弹的「已跳过 N 个」等提示），由调用方写进状态摘要常驻可见。 */
-    #saveToBankCache(banks) {
+    /* 缓存解析结果；优先写入 Filesystem（BankStore），失败自动降级回 PersistKV（BankCache）。
+       banks: [{ name, questions }]，多文件导入逐文件各存一份。 */
+    async #saveToBankCache(banks) {
         const evicted = [];
         let okCount = 0;
         for (const bank of banks) {
-            const { ok, evicted: ev } = BankCache.save({
+            const entry = {
                 id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
                 name: bank.name, importedAt: Date.now(), count: bank.questions.length, questions: bank.questions,
-            });
+            };
+            const { ok, evicted: ev } = await BankStore.save(entry);
             if (ok) okCount++;
             evicted.push(...ev);
         }
@@ -4585,13 +5527,13 @@ class QuizController {
     }
 
     /* 批量加载：按导入时间升序合并所选题库为一次加载，走与文件导入相同的 #applyQuestions 管线 */
-    #loadSelectedBanks() {
-        const banks = BankCache.list().filter(b => this.#bankSel.has(b.id)).sort((a, b) => a.importedAt - b.importedAt);
+    async #loadSelectedBanks() {
+        const banks = BankStore.list().filter(b => this.#bankSel.has(b.id)).sort((a, b) => a.importedAt - b.importedAt);
         if (!banks.length) { this.#bus.emit("toast:show", { message: "请先勾选要加载的缓存题库", isError: true }); return; }
         const loaded = [];
         let failed = 0;
         for (const meta of banks) {
-            const bank = BankCache.get(meta.id);
+            const bank = await BankStore.get(meta.id);
             if (bank && Array.isArray(bank.questions) && bank.questions.length) loaded.push(bank);
             else failed++;
         }
@@ -4606,20 +5548,20 @@ class QuizController {
         this.#applyQuestions(questions, `已从缓存加载 ${questions.length} 题（合并 ${loaded.length} 份）${subjectiveNote(questions)}`);
     }
 
-    #removeSelectedBanks() {
-        const banks = BankCache.list().filter(b => this.#bankSel.has(b.id));
+    async #removeSelectedBanks() {
+        const banks = BankStore.list().filter(b => this.#bankSel.has(b.id));
         if (!banks.length) { this.#bus.emit("toast:show", { message: "请先勾选要删除的缓存题库", isError: true }); return; }
         const total = banks.reduce((s, b) => s + b.count, 0);
         if (!confirm(`删除所选 ${banks.length} 份缓存题库（共 ${total} 题）？`)) return;
-        banks.forEach(b => BankCache.remove(b.id));
+        for (const b of banks) await BankStore.remove(b.id);
         this.#clearBankSel();
         this.#renderBankCache();
         this.#bus.emit("toast:show", { message: `已删除 ${banks.length} 份缓存题库` });
     }
 
-    /* 从缓存一键加载：跳过文件选择与解析（同步读取，无加载闪烁） */
-    #loadCachedBank(id) {
-        const bank = BankCache.get(id);
+    /* 从缓存一键加载：跳过文件选择与解析（异步读取 Filesystem 分片，无加载闪烁） */
+    async #loadCachedBank(id) {
+        const bank = await BankStore.get(id);
         if (!bank || !Array.isArray(bank.questions) || !bank.questions.length) {
             this.#bus.emit("toast:show", { message: "缓存题库已失效，请重新导入", isError: true });
             this.#renderBankCache();
@@ -4627,7 +5569,7 @@ class QuizController {
         }
         this.#timer.stop(); this.#timer.reset();
         this.#applyQuestions(bank.questions, `已从缓存加载 ${bank.questions.length} 题（${bank.name}）${subjectiveNote(bank.questions)}`);
-        // 记录最近使用（已在 BankCache.save 中记录，此处用于加载已存在的缓存）
+        /* 记录最近使用（BankStore.save 已记录，此处用于加载已存在缓存） */
         try {
             const raw = PersistKV.get("quiz_bank_recent");
             const recent = raw ? JSON.parse(raw) : [];
@@ -4637,11 +5579,11 @@ class QuizController {
         } catch { /* ignore */ }
     }
 
-    #removeCachedBank(id) {
-        const bank = BankCache.get(id);
+    async #removeCachedBank(id) {
+        const bank = await BankStore.get(id);
         if (!bank) return;
         if (!confirm(`删除缓存题库「${bank.name}」（${bank.count} 题）？`)) return;
-        BankCache.remove(id);
+        await BankStore.remove(id);
         this.#renderBankCache();
         this.#bus.emit("toast:show", { message: "缓存题库已删除" });
     }
@@ -4693,6 +5635,7 @@ class QuizController {
            FSRS 会重排队列，故放在 #buildFsrsQueue 之后判定 */
         this.#els.subjectiveStat?.classList.toggle("hidden", !this.#questions.some(isSubjective));
         this.#computeMasteredSet();
+        this.#showSearchBar();
         this.#timer.reset(); this.#timer.start();
         this.#bus.emit("nav:build", { total: this.#questions.length, quizState: this.#quizState, masteredSet: this.#masteredSet });
         this.#showQuestion(0);
@@ -4719,6 +5662,7 @@ class QuizController {
         if (limit > 0 && fresh.length > limit) freshQueue = fresh.slice(0, limit);
         this.#questions = due.concat(freshQueue);
         this.#quizState = new QuizState(this.#questions, { ratedMode: true });
+        this.#hydrateUserState();
         this.#currentIdx = 0;
         const skipped = total - this.#questions.length; // 已学未到期 + 超限新卡今日不刷
         const newText = freshQueue.length < fresh.length ? `新卡 ${freshQueue.length}/${fresh.length} 题` : `新卡 ${fresh.length} 题`;
@@ -4939,11 +5883,12 @@ class QuizController {
         });
     }
 
-    /* 备份载荷（分享与保存共用同一 JSON 构造） */
+    /* 备份载荷（分享与保存共用同一 JSON 构造）：FSRS 卡表 + 收藏/笔记（阶段 4，均为轻量键值） */
     #backupPayload() {
         return JSON.stringify({
-            app: "Offline-Quiz-Trainer", kind: "fsrs-cards", version: 1,
+            app: "Offline-Quiz-Trainer", kind: "fsrs-cards", version: 2,
             exportedAt: new Date().toISOString(), cards: FsrsStore.load(),
+            notes: NoteStore.load(),
         }, null, 2);
     }
     #backupFileName() { return `fsrs-backup-${new Date().toISOString().slice(0, 10)}.json`; }
@@ -5192,10 +6137,7 @@ class QuizController {
     /* 复制备份：WebView / file:// 下 <a download> 常被系统拦截，剪贴板是最稳的离线方案。
        降级链：Clipboard API → execCommand("copy") → 触发 .json 下载（与备份导出同一手法） */
     #copyFsrsBackup(json = null) {
-        const text = json ?? JSON.stringify({
-            app: "Offline-Quiz-Trainer", kind: "fsrs-cards", version: 1,
-            exportedAt: new Date().toISOString(), cards: FsrsStore.load(),
-        }, null, 2);
+        const text = json ?? this.#backupPayload();
         const ok = () => this.#bus.emit("toast:show", { message: "备份已复制到剪贴板，请粘贴保存为 .json 文件" });
         if (navigator.clipboard?.writeText) {
             navigator.clipboard.writeText(text).then(ok).catch(() => this.#fallbackCopy(text, ok));
@@ -5337,24 +6279,44 @@ class QuizController {
     }
 
     /* 导入 FSRS 备份文本：解析 → 确认 → 覆盖（备份内容原样写入，不做字段校验）。
+       v2 备份（version:2）额外携带收藏/笔记（notes 字段），导入时合并而非覆盖（用户数据只增不减）；
+       v1 备份（无 notes）行为与旧版完全一致，仅覆盖卡表。
        返回值：是否已成功覆盖（false 表示格式无效，调用方可给出场景化提示）。 */
     #importFsrsFromText(text) {
         if (!text.trim()) { this.#bus.emit("toast:show", { message: "内容为空：未找到可导入的备份数据", isError: true }); return false; }
         let data;
         try { data = JSON.parse(text); }
         catch { this.#bus.emit("toast:show", { message: "JSON 格式无效：无法解析备份内容", isError: true }); return false; }
-        const cards = data && typeof data === "object" && !Array.isArray(data) && data.cards ? data.cards : data;
+        const isEnvelope = data && typeof data === "object" && !Array.isArray(data) && data.cards;
+        const cards = isEnvelope ? data.cards : data;
+        const notes = isEnvelope && data.notes && typeof data.notes === "object" && !Array.isArray(data.notes) ? data.notes : null;
         if (!cards || typeof cards !== "object" || Array.isArray(cards)) {
             this.#bus.emit("toast:show", { message: "JSON 格式无效：未找到有效的卡片表（cards）", isError: true });
             return false;
         }
         const count = Object.keys(cards).length;
         if (!count) { this.#bus.emit("toast:show", { message: "JSON 里没有卡片：备份的卡片表为空", isError: true }); return false; }
+        const noteCount = notes ? Object.keys(notes).length : 0;
         /* 覆盖现有数据属破坏性操作：先确认（与「重置数据」一致） */
-        if (!confirm(`导入将覆盖现有 ${FsrsStore.count()} 张卡，共 ${count} 张卡数据，确定继续？`)) return false;
+        if (!confirm(`导入将覆盖现有 ${FsrsStore.count()} 张卡，共 ${count} 张卡数据${noteCount ? `，并合并 ${noteCount} 条收藏/笔记` : ""}，确定继续？`)) return false;
         if (!FsrsStore.save(cards)) {
             this.#bus.emit("toast:show", { message: "存储空间不足，导入未生效（原数据保持不变）", isError: true });
             return false;
+        }
+        /* v2 备份：合并收藏/笔记（逐键合并，导入的 updatedAt 较新时覆盖本地同键记录） */
+        let noteMerged = 0;
+        if (notes) {
+            const local = NoteStore.load();
+            const merged = { ...local };
+            for (const [k, rec] of Object.entries(notes)) {
+                if (!rec || typeof rec !== "object") continue;
+                const prev = merged[k];
+                if (!prev || (rec.updatedAt || 0) >= (prev.updatedAt || 0)) {
+                    merged[k] = { marked: !!rec.marked, note: typeof rec.note === "string" ? rec.note.slice(0, NoteStore.NOTE_MAX) : "", updatedAt: rec.updatedAt || Date.now() };
+                    noteMerged++;
+                }
+            }
+            NoteStore.save(merged);
         }
         this.#refreshMenuData();
         this.#updateDailyNewEstimate();
@@ -5362,7 +6324,9 @@ class QuizController {
         this.#fsrsBaseCards.clear();
         this.#clearRequeueTimers();
         this.#els.fsrsImportInput.value = "";
-        this.#bus.emit("toast:show", { message: `已导入 ${count} 张卡` });
+        /* 收藏状态属于用户数据：导入合并后回写当前会话的收藏标记与徽标 */
+        if (notes && this.#quizState) { this.#hydrateUserState(); this.#showQuestion(this.#currentIdx); }
+        this.#bus.emit("toast:show", { message: noteMerged ? `已导入 ${count} 张卡，合并 ${noteMerged} 条收藏/笔记` : `已导入 ${count} 张卡` });
         return true;
     }
 
@@ -5380,13 +6344,16 @@ class QuizController {
             else if (this.#mode === "practice") this.#timer.resume();
         }
         this.#els.currentQ.textContent = idx + 1;
+        /* 切题前自动保存未提交的笔记（防丢）；随后刷新收藏按钮与笔记徽标 */
+        if (from !== idx) this.#flushNote();
         const markText = this.#els.markBtn.querySelector(".btn-text");
-        if (markText) markText.textContent = s.marked ? "已标记" : "标记";
-        this.#els.markBtn.setAttribute("aria-label", s.marked ? "取消标记当前题目" : "标记当前题目");
+        if (markText) markText.textContent = s.marked ? "已收藏" : "收藏";
+        this.#els.markBtn.setAttribute("aria-label", s.marked ? "取消收藏当前题目" : "收藏当前题目");
         this.#els.markBtn.setAttribute("aria-pressed", String(s.marked));
         this.#els.markBtn.classList.toggle("btn-active", s.marked);
         this.#els.markBtn.classList.toggle("btn-ghost", !s.marked);
         this.#els.markBadge.classList.toggle("hidden", !s.marked);
+        this.#syncNoteBadge();
         this.#els.prevBtn.disabled = idx === 0;
         this.#els.nextBtn.disabled = idx === this.#questions.length - 1;
         const isMastered = this.#masteredSet.has(idx);
@@ -5463,19 +6430,154 @@ class QuizController {
 
     #navigate(dir) { this.#justAnswered = false; if (this.#autoNextId) { clearTimeout(this.#autoNextId); this.#autoNextId = null; } this.#showQuestion(this.#currentIdx + dir); }
 
+    /* ===== 题目搜索（阶段 3）===== */
+    #onQuizSearch() {
+        const query = this.#els.quizSearchInput?.value?.trim();
+        if (!query) { this.#clearQuizSearch(); return; }
+        
+        // 搜索当前题库中的所有题目
+        const results = QuestionSearch.search(this.#questions, query);
+        this.#els.quizSearchResult.textContent = results.count > 0 
+            ? `找到 ${results.count} 题` 
+            : "未找到匹配题目";
+        
+        if (results.matches.length > 0) {
+            // 高亮第一题的匹配内容
+            const firstMatch = results.matches[0].qid;
+            this.#highlightAndNavigateTo(firstMatch, query);
+            this.#bus.emit("toast:show", { message: `共 ${results.count} 题匹配，已定位第 ${firstMatch + 1} 题` });
+        } else {
+            QuestionSearch.removeHighlight(this.#els.questionContainer);
+        }
+    }
+
+    #highlightAndNavigateTo(idx, query) {
+        // 导航到匹配的题目
+        this.#justAnswered = false;
+        if (this.#autoNextId) { clearTimeout(this.#autoNextId); this.#autoNextId = null; }
+        this.#showQuestion(idx);
+        
+        // 短暂延迟后高亮（等待 DOM 渲染完成）
+        setTimeout(() => {
+            QuestionSearch.highlight(this.#els.questionContainer, query);
+            QuestionSearch.scrollToElement(this.#els.questionContainer.querySelector('mark.search-highlight'));
+        }, 50);
+    }
+
+    #clearQuizSearch() {
+        if (this.#els.quizSearchInput) this.#els.quizSearchInput.value = "";
+        if (this.#els.quizSearchResult) this.#els.quizSearchResult.textContent = "";
+        if (this.#els.quizSearchBar) this.#els.quizSearchBar.hidden = true;
+        QuestionSearch.removeHighlight(this.#els.questionContainer);
+        QuestionSearch.dispose();
+    }
+
+    /* 在练习开始时显示搜索框 */
+    #showSearchBar() {
+        if (this.#els.quizSearchBar) this.#els.quizSearchBar.hidden = false;
+    }
+
+    /* 在练习结束时隐藏搜索框 */
+    #hideSearchBar() {
+        this.#clearQuizSearch();
+    }
+
     #toggleMark() {
         if (!this.#quizState) return;
         this.#quizState.toggleMark(this.#currentIdx);
-        this.#bus.emit("nav:updateStyles", { currentIdx: this.#currentIdx, quizState: this.#quizState, mode: this.#mode, masteredSet: this.#masteredSet });
         const marked = this.#quizState.get(this.#currentIdx).marked;
+        /* 收藏属于用户状态：即时落盘 IndexedDB（NoteStore），失败则回滚 UI 并提示 */
+        const q = this.#questions[this.#currentIdx];
+        if (q?.text && !NoteStore.patch(q.text, { marked })) {
+            this.#quizState.toggleMark(this.#currentIdx);
+            this.#bus.emit("toast:show", { message: "收藏未能保存（存储不可用或已满）", isError: true });
+            return;
+        }
+        this.#bus.emit("nav:updateStyles", { currentIdx: this.#currentIdx, quizState: this.#quizState, mode: this.#mode, masteredSet: this.#masteredSet });
         const markText = this.#els.markBtn.querySelector(".btn-text");
-        if (markText) markText.textContent = marked ? "已标记" : "标记";
-        this.#els.markBtn.setAttribute("aria-label", marked ? "取消标记当前题目" : "标记当前题目");
+        if (markText) markText.textContent = marked ? "已收藏" : "收藏";
+        this.#els.markBtn.setAttribute("aria-label", marked ? "取消收藏当前题目" : "收藏当前题目");
         this.#els.markBtn.setAttribute("aria-pressed", String(marked));
         this.#els.markBtn.classList.toggle("btn-active", marked);
         this.#els.markBtn.classList.toggle("btn-ghost", !marked);
         this.#els.markBadge.classList.toggle("hidden", !marked);
+        this.#refreshMenuData();
     }
+
+    /* ===== 阶段 4：收藏 / 笔记 ===== */
+
+    /* 收藏标记属于用户而非本次作答：QuizState 新建或 reset 后从 NoteStore 恢复。
+       只回写 marked（笔记文本走 #openNoteEditor 按需读取，不参与作答状态）。 */
+    #hydrateUserState() {
+        if (!this.#quizState) return;
+        this.#questions.forEach((q, i) => {
+            if (!q?.text) return;
+            const s = this.#quizState.get(i);
+            if (!s) return;
+            s.marked = NoteStore.get(q.text).marked;
+        });
+    }
+
+    /* 笔记编辑器：打开当前题的笔记（textarea），保存写入 NoteStore。
+       换题时若有未保存改动则先自动保存，避免误丢。 */
+    #openNoteEditor() {
+        if (!this.#quizState) return;
+        const q = this.#questions[this.#currentIdx];
+        if (!q?.text) { this.#bus.emit("toast:show", { message: "当前题目无法添加笔记", isError: true }); return; }
+        this.#flushNote();
+        const rec = NoteStore.get(q.text);
+        this.#noteTarget = { idx: this.#currentIdx, text: q.text };
+        if (this.#els.noteText) {
+            this.#els.noteText.value = rec.note;
+            this.#els.noteText.maxLength = NoteStore.NOTE_MAX;
+        }
+        if (this.#els.noteQuestion) {
+            const preview = q.text.replace(/\s+/g, " ").trim().slice(0, 60);
+            this.#els.noteQuestion.textContent = `第 ${this.#currentIdx + 1} 题：${preview}${q.text.length > 60 ? "…" : ""}`;
+        }
+        this.#els.noteDialog?.showModal();
+        this.#els.noteText?.focus();
+    }
+
+    /* 关闭笔记对话框（放弃编辑不保存，除非点「保存笔记」） */
+    #closeNoteEditor() {
+        this.#noteTarget = null;
+        this.#els.noteDialog?.close();
+    }
+
+    /* 保存当前编辑中的笔记 */
+    #saveNote() {
+        if (!this.#noteTarget) return;
+        const { idx, text } = this.#noteTarget;
+        const note = (this.#els.noteText?.value || "").trim();
+        if (!NoteStore.patch(text, { note })) {
+            this.#bus.emit("toast:show", { message: "笔记未能保存（存储不可用或已满）", isError: true });
+            return;
+        }
+        if (idx === this.#currentIdx) this.#syncNoteBadge();
+        this.#noteTarget = null;
+        this.#els.noteDialog?.close();
+        this.#bus.emit("toast:show", { message: note ? "笔记已保存" : "笔记已清空" });
+        this.#refreshMenuData();
+    }
+
+    /* 切题前自动保存未提交的笔记改动（防丢） */
+    #flushNote() {
+        if (!this.#noteTarget || !this.#els.noteDialog?.open) return;
+        this.#saveNote();
+    }
+
+    /* 笔记入口按钮徽标：当前题有笔记时高亮 */
+    #syncNoteBadge() {
+        const q = this.#questions[this.#currentIdx];
+        const has = !!(q?.text && NoteStore.get(q.text).note);
+        const text = this.#els.noteBtn?.querySelector(".btn-text");
+        if (text) text.textContent = has ? "有笔记" : "笔记";
+        this.#els.noteBtn?.classList.toggle("btn-active", has);
+        this.#els.noteBtn?.classList.toggle("btn-ghost", !has);
+        this.#els.noteBtn?.setAttribute("aria-pressed", String(has));
+    }
+
 
     /* 单次遍历同时产出统计与进度（原为两遍 O(N) 扫描） */
     #updateStats() {
@@ -5502,6 +6604,7 @@ class QuizController {
 
     #showResults() {
         if (!this.#quizState) return;
+        this.#hideSearchBar();
         this.#els.quizSection.classList.add("hidden");
         this.#els.navFab?.classList.add("hidden");
         this.#closeNavOverlay(); // <dialog> close
@@ -5534,6 +6637,7 @@ class QuizController {
             if (!this.#questions.length) { this.#bus.emit("toast:show", { message: "今日复习已完成 🎉" }); return; }
         } else {
             this.#quizState.reset();
+            this.#hydrateUserState();
         }
         this.#currentIdx = 0; this.#justAnswered = false;
         if (this.#autoNextId) { clearTimeout(this.#autoNextId); this.#autoNextId = null; }
@@ -5545,6 +6649,7 @@ class QuizController {
         this.#els.menuPanel.open = true; // <details> open
         this.#els.totalQ.textContent = this.#questions.length; // FSRS 重建队列后题数可能变化
         this.#computeMasteredSet();
+        this.#showSearchBar();
         /* 重新开始是本会话内的新练习：清快照与选项顺序缓存 */
         this.#clearSessionCaches();
         this.#bus.emit("nav:build", { total: this.#questions.length, quizState: this.#quizState, masteredSet: this.#masteredSet });
@@ -5583,6 +6688,7 @@ class QuizController {
         }
         this.#els.wrongContainer.innerHTML = html;
         renderMath(this.#els.wrongContainer);
+        resolveQuizImages(this.#els.wrongContainer);
     }
 
     #exportWrong() {
@@ -5689,11 +6795,12 @@ class QuizController {
 }
 
 /* ===== App Entry ===== */
-/* PersistKV.init 必须先于主逻辑：native 下完成 SQLite 连接/预载/旧数据迁移，
-   controller 构造函数才会同步读到正确数据；Web/file:// 下 init 立即完成，行为与旧版一致。
+/* PersistKV.init 必须先于主逻辑：完成 IndexedDB 打开/预载/旧数据迁移，
+   controller 构造函数才会同步读到正确数据；IndexedDB 不可用时 init 降级 localStorage，行为与旧版一致。
+   loadMarkdownLibs 并行加载本地 Markdown 渲染库（失败自动降级正则路径）。
    （vm 沙箱按非模块脚本执行不支持顶层 await，故包 IIFE。） */
 (async () => {
-    await PersistKV.init();
+    await Promise.all([PersistKV.init(), loadMarkdownLibs()]);
     new QuizController();
 })();
 </script>
