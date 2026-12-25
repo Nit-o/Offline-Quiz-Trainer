@@ -286,6 +286,14 @@ const fmtIvl = d => d < 1 ? `${Math.round(d * 1440)} 分钟` : `${d.toFixed(4)} 
     ok("index.html 保留 __KATEX_VERSION__ 占位符（构建时注入）", html.includes("__KATEX_VERSION__"));
     /* 不允许在 index.html 里硬编码 KaTeX 版本，避免与 vendor 漂移 */
     ok("index.html 未硬编码 KaTeX 版本", !new RegExp(`KaTeX\\s+v?${katexVersion.replace(/\./g, "\\.")}`).test(html));
+
+    /* 10c. smiles-drawer 版本：README / vendor/smiles-drawer/VERSION / package.json 三处一致 */
+    const smilesVersion = fs.readFileSync(path.join(repoRoot, "vendor", "smiles-drawer", "VERSION"), "utf8").trim();
+    ok("vendor/smiles-drawer/VERSION 是合法版本号", /^\d+\.\d+\.\d+$/.test(smilesVersion));
+    const readmeSmiles = readme.match(/smiles-drawer\b[^\n]*?\bv(\d+\.\d+\.\d+)/);
+    ok(`README 显示 smiles-drawer v${smilesVersion}`, !!readmeSmiles && readmeSmiles[1] === smilesVersion);
+    const pkgSmiles = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8")).dependencies?.["smiles-drawer"];
+    ok(`package.json 声明 smiles-drawer ${smilesVersion}`, pkgSmiles === smilesVersion);
 }
 
 console.log(`\n===== 结果: ${checks}/${checks} 项通过 =====`);

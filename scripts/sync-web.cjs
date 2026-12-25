@@ -2,6 +2,7 @@
    产物：
      dist/index.html
      dist/vendor/katex/            （KaTeX 离线渲染，原样拷贝）
+     dist/vendor/smiles-drawer/    （smiles-drawer UMD 单文件，经典脚本按需加载）
      dist/vendor/capacitor/        （@capacitor/core 及各插件的 ESM 运行库，esbuild 打包，
                                     由 index.html 的 importmap 引用）
    dist/ 由 index.html 中的 <script type="importmap"> 决定解析关系；同步新增依赖时需同步更新 importmap。 */
@@ -30,13 +31,19 @@ fs.mkdirSync(VC, { recursive: true });
 cp(path.join(ROOT, 'index.html'), path.join(DIST, 'index.html'));
 if (!exists(path.join(ROOT, 'vendor', 'katex'))) fail('缺少 vendor/katex（KaTeX 离线渲染资源）');
 cpDir(path.join(ROOT, 'vendor', 'katex'), path.join(DIST, 'vendor', 'katex'));
+/* 1.4 smiles-drawer：仓库内的 UMD 单文件（经典脚本）。不依赖 importmap/dynamic import，
+   因此 file:// 直开也能加载；dist/APK 直接原样拷贝。 */
+const smilesVendor = path.join(ROOT, 'vendor', 'smiles-drawer');
+if (!exists(path.join(smilesVendor, 'smiles-drawer.min.js'))) fail('缺少 vendor/smiles-drawer/smiles-drawer.min.js');
+cpDir(smilesVendor, path.join(DIST, 'vendor', 'smiles-drawer'));
 
 /* 1.5 KaTeX 白名单：index.html 只加载 min 版，未压缩源码（katex.js / katex.mjs /
    katex.css / katex-swap.css 等）约 1.3MB 纯属包体浪费 → 按白名单剔除；
    必需文件缺失则构建失败，不静默降级。 */
 const katexDist = path.join(DIST, 'vendor', 'katex');
 const KATEX_KEEP = new Set(['katex.min.css', 'katex.min.js', 'LICENSE', 'README.md', 'VERSION', 'fonts', 'contrib']);
-const KATEX_CONTRIB_KEEP = new Set(['auto-render.min.js']);
+/* mhchem：\ce{} / \pu{} 化学式与单位宏，题库提示词要求使用，必须保留 */
+const KATEX_CONTRIB_KEEP = new Set(['auto-render.min.js', 'mhchem.min.js']);
 const contribDir = path.join(katexDist, 'contrib');
 if (exists(contribDir)) {
     for (const f of fs.readdirSync(contribDir)) {
@@ -49,10 +56,10 @@ for (const f of fs.readdirSync(katexDist)) {
     rmrf(path.join(katexDist, f));
     katexRemoved++;
 }
-for (const rel of ['katex.min.css', 'katex.min.js', path.join('contrib', 'auto-render.min.js')]) {
+for (const rel of ['katex.min.css', 'katex.min.js', path.join('contrib', 'auto-render.min.js'), path.join('contrib', 'mhchem.min.js')]) {
     if (!exists(path.join(katexDist, rel))) fail(`vendor/katex 缺少 ${rel}（KaTeX 资源不完整）`);
 }
-console.log(`[sync-web] KaTeX 白名单：保留 min 版 + 字体，剔除 ${katexRemoved} 个未引用文件`);
+console.log(`[sync-web] KaTeX 白名单：保留 min 版 + 字体 + 渲染扩展，剔除 ${katexRemoved} 个未引用文件`);
 
 /* 1.6 KaTeX 版本号单一来源：vendor/katex/VERSION → 注入 dist/index.html 的 __KATEX_VERSION__。
    仓库里的 index.html 保持占位符（避免手工维护的版本注释与实际 vendor 漂移）。 */
@@ -126,15 +133,13 @@ for (const [pkg, file, dst] of entries) {
 }
 console.log(`[sync-web] esbuild 打包 ${entries.length} 个 Capacitor 模块 → vendor/capacitor/`);
 
-/* 2.5 Markdown / SMILES 渲染库（纯 JS、完全离线，无安装脚本/原生代码/网络请求）：
+/* 2.5 Markdown 渲染库（纯 JS、完全离线，无安装脚本/原生代码/网络请求）：
       markdown-it → vendor/markdown-it/index.js（ESM 入口 dist/markdown-it.mjs，依赖全部内联）
       dompurify   → vendor/dompurify/index.js（ESM 入口 dist/purify.es.mjs，零依赖）
-      smiles-drawer → vendor/smiles-drawer/index.js（ESM 入口 dist/smiles-drawer.min.mjs，chroma-js 内联）
       与 KaTeX 一样本地打包，不引入任何远程资源。 */
 const renderLibs = [
     ['markdown-it', path.join('dist', 'markdown-it.mjs'), path.join(DIST, 'vendor', 'markdown-it', 'index.js')],
     ['dompurify', path.join('dist', 'purify.es.mjs'), path.join(DIST, 'vendor', 'dompurify', 'index.js')],
-    ['smiles-drawer', path.join('dist', 'smiles-drawer.min.mjs'), path.join(DIST, 'vendor', 'smiles-drawer', 'index.js')],
 ];
 for (const [pkg, file, outfile] of renderLibs) {
     const entry = path.join(NM, pkg, file);
@@ -153,7 +158,7 @@ for (const [pkg, file, outfile] of renderLibs) {
         fail(`esbuild 打包 ${pkg} 失败：${e?.message || e}`);
     }
 }
-console.log(`[sync-web] esbuild 打包 ${renderLibs.length} 个渲染库 → vendor/markdown-it + vendor/dompurify + vendor/smiles-drawer`);
+console.log(`[sync-web] esbuild 打包 ${renderLibs.length} 个渲染库 → vendor/markdown-it + vendor/dompurify`);
 
 /* 3. 自检：index.html 的 importmap 与产物一一对应 */
 const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
@@ -167,4 +172,5 @@ for (const [spec, rel] of Object.entries(map.imports || {})) {
     if (!exists(p)) missing.push(`${spec} → ${rel}`);
 }
 if (missing.length) fail('importmap 指向缺失文件：' + missing.join('、'));
-console.log(`[sync-web] dist/ 已生成：index.html + vendor/katex + ${Object.keys(map.imports).length} 个 Capacitor 模块`);
+if (!exists(path.join(DIST, 'vendor', 'smiles-drawer', 'smiles-drawer.min.js'))) fail('dist 缺少 vendor/smiles-drawer/smiles-drawer.min.js');
+console.log(`[sync-web] dist/ 已生成：index.html + vendor/katex + vendor/smiles-drawer + ${Object.keys(map.imports).length} 个 Capacitor 模块`);

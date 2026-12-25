@@ -26,6 +26,8 @@ interface CapacitorBridge extends CapacitorBridgeShape {}
 interface Window {
     /** KaTeX auto-render（vendor/katex/contrib/auto-render.min.js 注入） */
     renderMathInElement?: (el: Element, opts: Record<string, unknown>) => void;
+    /** smiles-drawer UMD（vendor/smiles-drawer/smiles-drawer.min.js 按需注入） */
+    SmilesDrawer?: any;
     /** File System Access API（桌面 Chromium） */
     showSaveFilePicker?: (opts: Record<string, unknown>) => Promise<any>;
 }

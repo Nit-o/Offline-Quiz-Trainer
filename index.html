@@ -24,10 +24,12 @@
             document.documentElement.setAttribute("data-theme", t);
         })();
     </script>
-    <!-- KaTeX __KATEX_VERSION__（本地 vendor/katex，完全离线渲染 $...$ / $$...$$ 数学公式；MIT License）
+    <!-- KaTeX __KATEX_VERSION__（本地 vendor/katex，完全离线渲染 $...$ / $$...$$ 数学公式；
+         \ce{} / \pu{} 由 contrib/mhchem 扩展支持；MIT License）
          版本号由 vendor/katex/VERSION 单一来源提供，构建时由 scripts/sync-web.cjs 注入 -->
     <link rel="stylesheet" href="vendor/katex/katex.min.css">
     <script defer src="vendor/katex/katex.min.js"></script>
+    <script defer src="vendor/katex/contrib/mhchem.min.js"></script>
     <script defer src="vendor/katex/contrib/auto-render.min.js"></script>
     <!-- Capacitor：无 cordova.js；原生桥由 @capacitor/core 注入（见文末 <script type="importmap"> 与「Capacitor 原生桥」） -->
     <!-- Standards baseline：
@@ -2241,8 +2243,7 @@
         "com.quiztrainer.savefile": "./vendor/capacitor/save-file/index.js",
         "com.quiztrainer.folderimport": "./vendor/capacitor/folder-import/index.js",
         "markdown-it": "./vendor/markdown-it/index.js",
-        "dompurify": "./vendor/dompurify/index.js",
-        "smiles-drawer": "./vendor/smiles-drawer/index.js"
+        "dompurify": "./vendor/dompurify/index.js"
     }
 }
 </script>
@@ -2478,12 +2479,25 @@ const SMILES_DRAW_OPTS = { width: 220, height: 220, padding: 4 };
 let smilesLibPromise = null;
 
 function loadSmilesLib() {
-    if (!smilesLibPromise) {
-        smilesLibPromise = import("smiles-drawer").then(
-            mod => mod.default ?? mod,
-            e => { console.warn("[SMILES] smiles-drawer 不可用，保留原始 SMILES:", e?.message || e); return null; },
-        );
+    if (smilesLibPromise) return smilesLibPromise;
+    const existing = window.SmilesDrawer;
+    if (existing) {
+        smilesLibPromise = Promise.resolve(existing);
+        return smilesLibPromise;
     }
+    /* 用经典 <script> 按需加载 UMD 包：file:// 直开时动态 import() 会被浏览器拒绝，
+       而本地经典脚本不受影响（KaTeX 也走同一加载方式）。 */
+    smilesLibPromise = new Promise(resolve => {
+        const script = document.createElement("script");
+        script.src = "vendor/smiles-drawer/smiles-drawer.min.js";
+        script.async = true;
+        script.onload = () => resolve(window.SmilesDrawer ?? null);
+        script.onerror = () => {
+            console.warn("[SMILES] smiles-drawer 加载失败，保留原始 SMILES");
+            resolve(null);
+        };
+        (document.head || document.body || document.documentElement).appendChild(script);
+    });
     return smilesLibPromise;
 }
 
