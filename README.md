@@ -199,6 +199,17 @@ Capacitor 是按包各自发版的，`package.json` 里当前声明的版本为�
 `ts-fsrs` 只用于对拍：`FsrsEngine` 是**离线移植**（不含任何 npm 运行时依赖），
 对拍脚本会把官方包装进 `.tmp-fsrs/`（已 gitignore），永远不会进 `dist/` 或 APK。
 
+#### CI 打包时自动更新
+
+`.github/workflows/package.yml` 与 `release.yml` 共用 `.github/actions/android-release`，
+每次打包/发布前都会执行 `scripts/update-deps.cjs`：
+
+- **KaTeX / smiles-drawer**：查询 npm `latest`，有新版本时自动下载并覆盖 `vendor/`，
+  同时同步 `README.md`、`package.json` / `pnpm-lock.yaml`（只影响本次 CI 产物，不会自动 commit）。
+- **ts-fsrs**：`FsrsEngine` 是手工移植，无法用覆盖文件的方式升级算法。CI 会检查 npm `latest`，
+  若发现新版本则**直接失败**，并提示维护者先对照上游更新 `index.html` / `FSRS_TS_VERSION`、
+  跑 `pnpm run test:fsrs:compare` 对拍，避免出现“版本号更新了但算法还是旧的”。
+
 升级步骤：
 
 ```powershell

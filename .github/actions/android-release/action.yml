@@ -1,6 +1,6 @@
 name: Android release 构建
 description: >-
-  Beta 与正式版共用的构建链路：工具链（pnpm/node/java）→ 依赖安装 → 本地插件 → dist
+  Beta 与正式版共用的构建链路：工具链（pnpm/node/java）→ 离线依赖自动更新 → 依赖安装 → 本地插件 → dist
   → cap add android → 版本同步 → 平台补丁 → 构建（含 Gradle 缓存，assembleDebug）
   → 产物门禁，并统一解析出 APK 路径（单一事实来源）。
   调用方只需消费 outputs.apk，不要自行拼接 android/app/build/outputs/... 路径。
@@ -53,6 +53,15 @@ runs:
       with:
         distribution: 'temurin'
         java-version: '21'
+
+    # 每次打包/发布都从 npm 拉取最新 KaTeX / smiles-drawer 覆盖 vendor；
+    # ts-fsrs 是 index.html 里的手工移植（非 npm 运行时依赖），发现新版会失败并提示人工移植。
+    # 该步骤可能改写 package.json/pnpm-lock.yaml，因此必须在 frozen-lockfile 安装之前执行。
+    - name: 更新离线第三方资源到最新版
+      shell: bash
+      env:
+        NPM_CONFIG_CACHE: ${{ runner.temp }}/npm-cache
+      run: node scripts/update-deps.cjs
 
     # android/ 除入库的 AndroidManifest.xml（零权限定制）外均为 CI 现场生成：
     # cap add 检测到 ./android 已存在会直接报错，故先清掉 checkout 带来的残留目录；
