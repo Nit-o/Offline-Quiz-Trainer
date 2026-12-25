@@ -1204,6 +1204,27 @@
             color: var(--text-soft);
         }
 
+        /* SMILES 结构式（vendor/smiles-drawer）：绘制前显示原文占位，绘制后只显示 SVG。
+           SVG 由库按固定比例写入 viewBox，这里用高度定尺寸、宽度自适应，避免拉伸。 */
+        .smiles-structure {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            vertical-align: middle;
+            max-width: 100%;
+            margin: 2px;
+            line-height: 1;
+        }
+        .smiles-structure > svg {
+            display: block;
+            width: auto;
+            height: 96px;
+            max-width: 100%;
+        }
+        .smiles-structure > .smiles-source { font-size: var(--text-xs); }
+        .smiles-structure.has-drawing > .smiles-source { display: none; }
+        .smiles-structure.smiles-error > .smiles-source { color: var(--error); }
+
         /* FSRS 复习模式：评分条（四档记忆自评）+ 下次复习提示 */
         .rating-bar {
             display: flex;
@@ -2220,7 +2241,8 @@
         "com.quiztrainer.savefile": "./vendor/capacitor/save-file/index.js",
         "com.quiztrainer.folderimport": "./vendor/capacitor/folder-import/index.js",
         "markdown-it": "./vendor/markdown-it/index.js",
-        "dompurify": "./vendor/dompurify/index.js"
+        "dompurify": "./vendor/dompurify/index.js",
+        "smiles-drawer": "./vendor/smiles-drawer/index.js"
     }
 }
 </script>
@@ -2444,6 +2466,135 @@ const renderMath = el => {
     try { window.renderMathInElement(el, MATH_OPTS); } catch { /* 保持原文 */ }
 };
 
+/* ===== SMILES 结构式渲染（vendor/smiles-drawer，按需加载、全离线） =====
+   题库里的写法：行内代码 `$smiles=<SMILES>`（Obsidian 笔记导出的占位符），
+   也兼容解析后的 <code>$smiles=…</code> 与裸文本 $smiles=<SMILES>。
+   先换成 .smiles-structure 占位（保留原文用于降级），库加载后异步画成 SVG；
+   SMILES 不可解析时保留原文并标记 smiles-error，不丢题面信息。 */
+/* 裸指令只吃 ASCII 字符集（与 SMILES 语法一致），避免把紧跟在后面的中文正文吞进去 */
+const SMILES_TEXT_RE = /`?\$smiles=([A-Za-z0-9@.+\-?!()[\]{}/\\=#%:*~]+)`?\$?/g;
+const SMILES_CODE_RE = /^\s*\$smiles=([^\n]+?)\s*$/;
+const SMILES_DRAW_OPTS = { width: 220, height: 220, padding: 4 };
+let smilesLibPromise = null;
+
+function loadSmilesLib() {
+    if (!smilesLibPromise) {
+        smilesLibPromise = import("smiles-drawer").then(
+            mod => mod.default ?? mod,
+            e => { console.warn("[SMILES] smiles-drawer 不可用，保留原始 SMILES:", e?.message || e); return null; },
+        );
+    }
+    return smilesLibPromise;
+}
+
+function smilesThemeName() {
+    const t = document.documentElement?.getAttribute?.("data-theme");
+    return t === "dark" || t === "oled" ? "dark" : "light";
+}
+
+function makeSmilesPlaceholder(smiles) {
+    const span = document.createElement("span");
+    span.className = "smiles-structure";
+    span.setAttribute("data-smiles", smiles);
+    span.setAttribute("role", "img");
+    span.setAttribute("aria-label", `化学结构式，SMILES：${smiles}`);
+    const src = document.createElement("code");
+    src.className = "smiles-source";
+    src.textContent = `$smiles=${smiles}`;
+    span.appendChild(src);
+    return span;
+}
+
+function replaceSmilesInText(node) {
+    const text = node.nodeValue || "";
+    if (!text.includes("$smiles=")) return;
+    const frag = document.createDocumentFragment();
+    let last = 0, m;
+    SMILES_TEXT_RE.lastIndex = 0;
+    while ((m = SMILES_TEXT_RE.exec(text))) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        frag.appendChild(makeSmilesPlaceholder(m[1]));
+        last = m.index + m[0].length;
+    }
+    if (!last) return;
+    if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+    node.parentNode?.replaceChild(frag, node);
+}
+
+function drawSmilesNode(el, lib) {
+    const smiles = el.getAttribute("data-smiles") || "";
+    if (!smiles) return;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "smiles-svg");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    const fail = e => {
+        el.classList.add("smiles-error");
+        svg.remove();
+        console.warn(`[SMILES] 结构式解析失败（${smiles}）:`, e?.message || e);
+    };
+    try {
+        lib.parse(smiles, tree => {
+            try {
+                new lib.SvgDrawer(SMILES_DRAW_OPTS).draw(tree, svg, smilesThemeName());
+                el.appendChild(svg);
+                el.classList.remove("smiles-error");
+                el.classList.add("has-drawing");
+            } catch (e) { fail(e); }
+        }, fail);
+    } catch (e) { fail(e); }
+}
+
+/* 把 root 内的 SMILES 指令换成占位并触发异步绘制（每次 innerHTML 后、renderMath 前调用） */
+function renderSmiles(root) {
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    try {
+        /* Markdown 解析产物（解析/参考答案）：行内 <code>$smiles=…</code> */
+        root.querySelectorAll("code").forEach(code => {
+            if (code.closest("pre, .smiles-structure")) return;
+            const m = SMILES_CODE_RE.exec(code.textContent || "");
+            if (!m) return;
+            code.parentNode?.replaceChild(makeSmilesPlaceholder(m[1].trim()), code);
+        });
+        /* 题干 / 选项是转义后的纯文本：扫描文本节点里的反引号代码或裸指令 */
+        if (typeof document.createTreeWalker === "function") {
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+                acceptNode(node) {
+                    const p = node.parentElement;
+                    if (!p || p.closest("code, pre, script, style, textarea, .smiles-structure, .katex")) return NodeFilter.FILTER_REJECT;
+                    return (node.nodeValue || "").includes("$smiles=") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+                },
+            });
+            const nodes = [];
+            while (walker.nextNode()) nodes.push(walker.currentNode);
+            for (const node of nodes) replaceSmilesInText(node);
+        }
+    } catch (e) {
+        console.warn("[SMILES] 占位生成失败，保留原文:", e?.message || e);
+    }
+    const pending = root.querySelectorAll(".smiles-structure[data-smiles]");
+    if (!pending.length) return;
+    loadSmilesLib().then(lib => {
+        if (!lib) return;
+        pending.forEach(el => {
+            if (!el.classList.contains("has-drawing") && !el.classList.contains("smiles-error")) drawSmilesNode(el, lib);
+        });
+    }).catch(() => {});
+}
+
+/* 主题切换后按新主题重画已绘制的结构式（smiles-drawer 的颜色写进 SVG 属性） */
+function refreshSmilesTheme() {
+    if (!smilesLibPromise) return;
+    smilesLibPromise.then(lib => {
+        if (!lib) return;
+        document.querySelectorAll(".smiles-structure.has-drawing").forEach(el => {
+            el.classList.remove("has-drawing", "smiles-error");
+            el.querySelectorAll("svg.smiles-svg").forEach(svg => svg.remove());
+            drawSmilesNode(el, lib);
+        });
+    }).catch(() => {});
+}
+
 /* ===== Markdown Parser — markdown-it + DOMPurify（主路径）/ 正则白名单（降级路径） =====
    主路径：markdown-it 渲染完整 Markdown，DOMPurify 清洗 XSS；
      - 图片：quizimg://bankId/imgId 内部映射 → <img data-quizimg>（渲染后异步解析为本地文件 URL，懒加载）；
@@ -2469,9 +2620,12 @@ class MarkdownParser {
         /* 数学公式隔离：私有区字符做占位（markdown-it 会把 NULL 字符替换为 U+FFFD，不能用 \u0000） */
         const held = [];
         const hold = s => { const token = `\uE000${held.length}\uE001`; held.push(s); return token; };
-        const src = String(text)
-            .replace(/\$\$([\s\S]+?)\$\$/g, m => hold(m))
-            .replace(/\$([^$\n]+?)\$/g, m => hold(m));
+        /* 行内/围栏代码里的 $ 不参与公式隔离：否则同一行多个 `$smiles=…` 代码段会跨段配对，
+           把代码内容当公式收走。代码段整体原样放行，仍由 markdown-it 渲染为 <code>。 */
+        const src = String(text).replace(
+            /(`+)[\s\S]*?\1|\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g,
+            m => (m.startsWith("$") ? hold(m) : m),
+        );
         let html = md.render(src);
         html = purify.sanitize(html, this.#PURIFY_CFG);
         return html.replace(/\uE000(\d+)\uE001/g, (_, n) => esc(held[+n]));
@@ -4207,6 +4361,7 @@ class OptionRenderer {
         html += "</div>";
         if (q.type === "multiple" && !state.submitted) html += `<div class="multi-submit-bar"><button id="multiSubmitBtn" class="btn btn-sm" ${state.selections.length ? "" : "disabled"} aria-label="提交多选题答案">提交答案</button></div>`;
         this.#container.innerHTML = html;
+        renderSmiles(this.#container);
         renderMath(this.#container);
         resolveQuizImages(this.#container);
         /* <button> 原生支持 Enter/Space 激活与键盘焦点；此处只需监听 click */
@@ -4228,6 +4383,7 @@ class OptionRenderer {
             html += `<div class="multi-submit-bar"><button id="subjectiveSubmitBtn" class="btn btn-sm" aria-label="${collapsible ? "收起参考答案，再自测一遍" : "提交主观题答案，显示参考答案"}">${collapsible ? "收起答案" : "提交答案"}</button></div>`;
         }
         this.#container.innerHTML = html;
+        renderSmiles(this.#container);
         renderMath(this.#container);
         const btn = this.#container.querySelector("#subjectiveSubmitBtn");
         /* <button> 原生支持 Enter/Space 激活；全局 Enter 逻辑对按钮放行（见 #handleKey） */
@@ -4296,6 +4452,7 @@ class FeedbackPanel {
             html += "</div>";
         }
         this.#container.innerHTML = html;
+        renderSmiles(this.#container);
         renderMath(this.#container);
         this.#container.classList.remove("hidden");
     }
@@ -4307,6 +4464,7 @@ class FeedbackPanel {
             ? this.#subjectiveShell(this.#subjectiveBody(q) + rating)
             : `<div class="answer-feedback ${correct ? "correct" : "incorrect"}"><div class="answer-feedback-header">${this.#icon(correct)} <span>${correct ? "正确" : "错误"}</span></div><div class="answer-feedback-content">${this.#answerRow(q, state)}${rating}</div></div>`;
         this.#container.innerHTML = html;
+        renderSmiles(this.#container);
         renderMath(this.#container);
         this.#bindRatingButtons();
         this.#container.classList.remove("hidden");
@@ -4329,6 +4487,7 @@ class FeedbackPanel {
             html += "</div></div>";
         }
         this.#container.innerHTML = html;
+        renderSmiles(this.#container);
         renderMath(this.#container);
         if (relevelable) this.#bindRatingButtons();
         this.#container.classList.remove("hidden");
@@ -4648,6 +4807,7 @@ class ThemeManager {
     setTheme(theme, emit = true) {
         const resolved = theme === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : theme;
         document.documentElement.setAttribute("data-theme", resolved);
+        refreshSmilesTheme(); /* 已绘制的结构式按新主题重画 */
         StorageAdapter.saveTheme(theme);
         this.#buttons.forEach(btn => {
             const isActive = btn.dataset.themeValue === theme;
@@ -6772,6 +6932,7 @@ class QuizController {
             }
         }
         this.#els.wrongContainer.innerHTML = html;
+        renderSmiles(this.#els.wrongContainer);
         renderMath(this.#els.wrongContainer);
         resolveQuizImages(this.#els.wrongContainer);
     }

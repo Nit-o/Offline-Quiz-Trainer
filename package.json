@@ -23,7 +23,8 @@
     "com.quiztrainer.folderimport": "file:native-plugins/folder-import",
     "com.quiztrainer.savefile": "file:native-plugins/save-file",
     "dompurify": "^3.5.1",
-    "markdown-it": "^15.0.3"
+    "markdown-it": "^15.0.3",
+    "smiles-drawer": "2.4.2"
   },
   "devDependencies": {
     "@capacitor/android": "^8.6.2",

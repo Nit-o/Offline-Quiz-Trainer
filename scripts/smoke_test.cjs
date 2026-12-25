@@ -184,6 +184,7 @@ const document = {
     querySelectorAll: sel => collections[sel] ?? [],
     querySelector: sel => (collections[sel] ?? [])[0] ?? null,
     createElement: tag => new El(tag),
+    createElementNS: (ns, tag) => new El(tag),
     createDocumentFragment: () => new El(),
     execCommand: () => true,
     documentElement: new El('html'),

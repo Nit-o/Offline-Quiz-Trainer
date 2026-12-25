@@ -17,6 +17,9 @@ An HTML renderer that reads Markdown files and converts them into a quiz.
   版本号唯一来源是 `index.html` 的 `FSRS_TS_VERSION` 常量；对拍见 `pnpm run test:fsrs:compare`
 - 通过 [KaTeX](https://github.com/KaTeX/KaTeX) **v0.19.1** 支持 LaTeX 公式：题目、选项与解析中的 `$...$` 行内公式、`$$...$$` 独立公式
   （离线资源为 `vendor/katex`，版本号唯一来源是 `vendor/katex/VERSION`，构建时注入 `index.html`）
+- 通过 [smiles-drawer](https://github.com/psmiles/smiles-drawer) **v2.4.2** 支持化学结构式：题目、选项与解析中的
+  `` `$smiles=...` ``（行内代码）会离线渲染为 SVG 结构式；SMILES 解析失败时保留原文，不丢题面信息
+  （`pnpm run sync:web` 从 `node_modules/smiles-drawer` 打包到 `vendor/smiles-drawer`，完全离线）
 - 主题切换（菜单 → 主题 →「主题设置」，右侧抽屉）：跟随系统 / 浅色 / 深色 / OLED，菜单入口回显当前主题。~~你可以在床上背着舍友偷偷内卷了~~
 - 偏好设置（菜单 → 设置 →「打开设置」，与主题同构的右侧抽屉）：自动下一题与延迟、显示历史、随机选项排列、隐藏已掌握、FSRS 启用；
   菜单入口回显「已开启」的项，抽屉里改动即时生效并自动保存到本地
@@ -183,6 +186,7 @@ README 里显示的版本号不是手写的装饰，而是由测试守住的单�
 |---|---|---|---|
 | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | **v6.0.1** | `index.html` 的 `FSRS_TS_VERSION` 常量 | `fsrs_logic_test.cjs` 第 10 节（比对 README）；`fsrs_compare.cjs` 第 8 节（比对官方包版本） |
 | [KaTeX](https://github.com/KaTeX/KaTeX) | **v0.19.1** | `vendor/katex/VERSION` | `fsrs_logic_test.cjs` 第 10 节（比对 README）；`sync-web.cjs` 注入 `__KATEX_VERSION__` 时校验格式 |
+| [smiles-drawer](https://github.com/psmiles/smiles-drawer) | **v2.4.2** | `package.json` | `sync-web.cjs` 自检 importmap 指向的产物是否齐全 |
 | [Capacitor](https://capacitorjs.com/) | **8.6.2** | `package.json`（`capacitor.config.json` 不写版本） | `sync-web.cjs` 自检 importmap 指向的产物是否齐全 |
 
 Capacitor 是按包各自发版的，`package.json` 里当前声明的版本为：
@@ -205,6 +209,8 @@ pnpm run sync:web                  # 剔除未压缩源码 + 注入 __KATEX_VERS
 # 3) Capacitor：改 package.json 里的版本 → 重装 → 重新生成 dist 与原生工程
 pnpm install
 pnpm run sync:web
+
+# 4) smiles-drawer：改 package.json 里的版本 → pnpm install → pnpm run sync:web
 ```
 
 > npm 缓存不在工作目录时（受限/沙箱环境），对拍安装需显式指定缓存位置：
@@ -224,7 +230,7 @@ npx eslint .tmp-lint/inline-module.mjs
 
 ## Web 环境说明
 
-- **浏览器直开（file:// 或任意静态托管）**：页面主逻辑（题库导入/训练/主题/KaTeX/FSRS）完整可用；
+- **浏览器直开（file:// 或任意静态托管）**：页面主逻辑（题库导入/训练/主题/KaTeX/SMILES/FSRS）完整可用；
   Capacitor 原生桥按环境自动降级（与 Cordova 时代的 `window.NativeShare` 检测模式一致），原生分享/保存功能自动隐藏。
 - **APK（Android WebView，https://localhost）**：额外启用原生能力 —— 系统分享导出备份、系统文档选择器保存、
   接收其他应用「分享」的 .md/.txt/.json 题库直接导入。返回键按层回退（关闭弹窗 → 收起导出面板 →

@@ -126,13 +126,15 @@ for (const [pkg, file, dst] of entries) {
 }
 console.log(`[sync-web] esbuild 打包 ${entries.length} 个 Capacitor 模块 → vendor/capacitor/`);
 
-/* 2.5 Markdown 渲染库（纯 JS、完全离线，无安装脚本/原生代码/网络请求）：
+/* 2.5 Markdown / SMILES 渲染库（纯 JS、完全离线，无安装脚本/原生代码/网络请求）：
       markdown-it → vendor/markdown-it/index.js（ESM 入口 dist/markdown-it.mjs，依赖全部内联）
       dompurify   → vendor/dompurify/index.js（ESM 入口 dist/purify.es.mjs，零依赖）
+      smiles-drawer → vendor/smiles-drawer/index.js（ESM 入口 dist/smiles-drawer.min.mjs，chroma-js 内联）
       与 KaTeX 一样本地打包，不引入任何远程资源。 */
 const renderLibs = [
     ['markdown-it', path.join('dist', 'markdown-it.mjs'), path.join(DIST, 'vendor', 'markdown-it', 'index.js')],
     ['dompurify', path.join('dist', 'purify.es.mjs'), path.join(DIST, 'vendor', 'dompurify', 'index.js')],
+    ['smiles-drawer', path.join('dist', 'smiles-drawer.min.mjs'), path.join(DIST, 'vendor', 'smiles-drawer', 'index.js')],
 ];
 for (const [pkg, file, outfile] of renderLibs) {
     const entry = path.join(NM, pkg, file);
@@ -151,7 +153,7 @@ for (const [pkg, file, outfile] of renderLibs) {
         fail(`esbuild 打包 ${pkg} 失败：${e?.message || e}`);
     }
 }
-console.log(`[sync-web] esbuild 打包 ${renderLibs.length} 个 Markdown 渲染库 → vendor/markdown-it + vendor/dompurify`);
+console.log(`[sync-web] esbuild 打包 ${renderLibs.length} 个渲染库 → vendor/markdown-it + vendor/dompurify + vendor/smiles-drawer`);
 
 /* 3. 自检：index.html 的 importmap 与产物一一对应 */
 const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
